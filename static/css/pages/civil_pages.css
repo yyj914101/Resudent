@@ -1,0 +1,165 @@
+/* civil_pages.css — 民政对象 10 页页级件（059 建，067 收口）
+ * 067 表格层换壳后：筛选卡/表格卡/旧表格与分页覆盖、btn/form 覆盖规则已被
+ * components.css 通用件（sc-card/sc-toolbar/sc-table/sc-pagination/sc-btn/sc-input）
+ * 替代，规则随标记删除（R-061-C2：组件唯一真源 components.css，不另抄组件样式）。
+ * 本文件只留页级特有件：列选择器挂点、关爱子胶囊、统计条、对账页签、scope 面板。
+ * 加载：各页 {% block extra_css %}，SPA 会按 GLB-02 注入；只允许 var()，不写裸色值。
+ */
+
+/* ── 页头专有覆盖（062 收口后公共部分走 components.css）：副标题加粗 + 多按钮换行
+      （077：加 .sc-civil-page 作用域，消除对全局 .sc-page-head__actions 的无前缀覆盖） ── */
+.sc-civil-page .sc-page-head__meta b { color: var(--c-ink-2); font-weight: 600; }
+.sc-civil-page .sc-page-head__actions { flex-wrap: wrap; }
+
+/* ── 列选择器挂点（074 RC-08 起改为表格上方独立一行；075 上收 components.css 全局层，此处删除平行定义） ── */
+
+/* ── 走访计划 scope 动态子面板（067：sc-modal 内嵌条件表单框） ── */
+.sc-civil-page .scope-panel {
+  border: 1px solid var(--c-line-2);
+  border-radius: var(--r-ctrl);
+  padding: var(--sp-3);
+}
+
+/* ── 关爱对象 3 子类胶囊（D-21 C：比主胶囊小一档） ── */
+.sc-subchips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+  margin: calc(var(--sp-4) * -1) 0 var(--sp-4);
+}
+.sc-subchip {
+  display: inline-flex;
+  align-items: center;
+  height: 26px;
+  padding: 0 12px;
+  border-radius: 6px;
+  background: var(--c-active);
+  color: var(--c-ink-3);
+  font-size: 12px;
+  font-weight: 400;
+  text-decoration: none;
+}
+.sc-subchip:hover { background: var(--c-line-3); color: var(--c-ink-2); }
+.sc-subchip.is-active { background: var(--c-ink-2); color: var(--c-surface); font-weight: 500; }
+
+/* ── 统计徽章条（低保 2 格 / 弱势群体 5 格 / 走访 4 格）
+      （077 真源收敛：sc-stat 系列唯一裸定义在 components.css（值 22px 按规格）；
+        此处仅保留列表页作用域差异——flex 换行卡式、label→value 左对齐流） ── */
+.sc-civil-page .sc-stat-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  height: auto;
+  padding: 0;
+  margin-bottom: var(--sp-4);
+  border: 0;
+}
+.sc-civil-page .sc-stat {
+  flex: 1 1 140px;
+  min-height: 64px;
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: 2px;
+  padding: var(--sp-3) var(--sp-4);
+  background: var(--c-surface);
+  border: 1px solid var(--c-line-3);
+  border-radius: var(--r-card);
+}
+.sc-civil-page .sc-stat__value { font-variant-numeric: tabular-nums; }
+
+/* ── 页内页签（死亡对账 5 tab）── */
+.sc-civil-page .nav-tabs { border-bottom-color: var(--c-line-3); }
+.sc-civil-page .nav-tabs .nav-link {
+  color: var(--c-muted);
+  border: 0;
+  padding: var(--sp-2) var(--sp-3);
+  font-size: 13px;
+}
+.sc-civil-page .nav-tabs .nav-link:hover { color: var(--c-ink-2); }
+.sc-civil-page .nav-tabs .nav-link.active {
+  color: var(--c-ink);
+  background: transparent;
+  border-bottom: 2px solid var(--c-ink-2);
+  font-weight: 600;
+}
+
+@media (max-width: 991.98px) {
+  .sc-civil-page .sc-page-head__actions { width: 100%; }
+}
+
+/* 162：低保 30 字段宽表左右双侧冻结列（左冻结成员姓名+身份证，右冻结保障状态+操作） */
+.sc-dibao-freeze-wrap { overflow-x: auto; position: relative; }
+.sc-dibao-freeze-table { border-collapse: separate; border-spacing: 0; }
+.sc-dibao-freeze-table th, .sc-dibao-freeze-table td { white-space: nowrap; }
+.sc-dibao-freeze-table .db-fl-0 { position: sticky; left: 0; z-index: 4; min-width: 96px; background: var(--c-surface); }
+.sc-dibao-freeze-table .db-fl-1 { position: sticky; left: 96px; z-index: 4; min-width: 168px; background: var(--c-surface); box-shadow: 4px 0 8px -4px rgba(17, 24, 39, 0.12); border-right: 1px solid var(--c-line); }
+.sc-dibao-freeze-table .db-fr-1,
+.sc-dibao-freeze-table tr > *:nth-last-child(2) { position: sticky; right: 64px; z-index: 4; min-width: 88px; background: var(--c-surface); box-shadow: -4px 0 8px -4px rgba(17, 24, 39, 0.12); border-left: 1px solid var(--c-line); }
+.sc-dibao-freeze-table .db-fr-0,
+.sc-dibao-freeze-table tr > *:nth-last-child(1) { position: sticky; right: 0; z-index: 4; min-width: 64px; background: var(--c-surface); }
+.sc-dibao-freeze-table thead .db-fl-0,
+.sc-dibao-freeze-table thead .db-fl-1,
+.sc-dibao-freeze-table thead .db-fr-1,
+.sc-dibao-freeze-table thead .db-fr-0,
+.sc-dibao-freeze-table thead tr > *:nth-last-child(2),
+.sc-dibao-freeze-table thead tr > *:nth-last-child(1) { z-index: 7; background: var(--c-rail); }
+#dibaoFormModal .ed2-body { padding: 12px 20px 6px; max-height: none; overflow-y: visible; }
+#dibaoFormModal .ed2-section { margin-bottom: 10px; }
+#dibaoFormModal .ed2-grid { gap: 8px 14px; }
+
+/* 163：残疾人 36 字段宽表左右双侧冻结列（左冻结勾选/姓名/身份证号，右冻结持证状态/操作） */
+.sc-disabled-freeze-wrap { overflow-x: auto; position: relative; }
+.sc-disabled-freeze-table { border-collapse: separate; border-spacing: 0; }
+.sc-disabled-freeze-table th, .sc-disabled-freeze-table td { white-space: nowrap; }
+.sc-disabled-freeze-table .ds-fl-0 { position: sticky; left: 0; z-index: 4; min-width: 38px; text-align: center; background: var(--c-surface); }
+.sc-disabled-freeze-table .ds-fl-1 { position: sticky; left: 38px; z-index: 4; min-width: 92px; background: var(--c-surface); }
+.sc-disabled-freeze-table .ds-fl-2 { position: sticky; left: 130px; z-index: 4; min-width: 162px; background: var(--c-surface); box-shadow: 4px 0 8px -4px rgba(17, 24, 39, 0.12); border-right: 1px solid var(--c-line); }
+.sc-disabled-freeze-table tr > *:nth-last-child(2) { position: sticky; right: 68px; z-index: 4; min-width: 82px; background: var(--c-surface); box-shadow: -4px 0 8px -4px rgba(17, 24, 39, 0.12); border-left: 1px solid var(--c-line); }
+.sc-disabled-freeze-table tr > *:nth-last-child(1) { position: sticky; right: 0; z-index: 4; min-width: 68px; background: var(--c-surface); }
+.sc-disabled-freeze-table thead .ds-fl-0,
+.sc-disabled-freeze-table thead .ds-fl-1,
+.sc-disabled-freeze-table thead .ds-fl-2,
+.sc-disabled-freeze-table thead tr > *:nth-last-child(2),
+.sc-disabled-freeze-table thead tr > *:nth-last-child(1) { z-index: 7; background: var(--c-rail); }
+#fmModal .ed2-body { padding: 12px 20px 6px; max-height: none; overflow-y: visible; }
+#fmModal .ed2-section { margin-bottom: 10px; }
+#fmModal .ed2-grid { gap: 8px 14px; }
+
+/* 164：关爱对象 4 分类独立台账切换条 + 宽表左右冻结列 */
+.sc-care-catbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 14px; border-bottom: 1px solid var(--c-line); background: var(--c-rail); }
+.sc-care-seg { display: inline-flex; flex-wrap: wrap; gap: 4px; background: var(--c-active); padding: 3px; border-radius: 8px; }
+.sc-care-catbtn { border: 0; background: transparent; color: var(--c-ink-3); font-size: 12.5px; font-weight: 500; padding: 5px 12px; border-radius: 6px; cursor: pointer; white-space: nowrap; }
+.sc-care-catbtn:hover { color: var(--c-ink); }
+.sc-care-catbtn.is-active { background: var(--c-ink-2); color: var(--c-surface); }
+.sc-care-freeze-wrap { overflow-x: auto; position: relative; }
+.sc-care-freeze-table { border-collapse: separate; border-spacing: 0; }
+.sc-care-freeze-table th, .sc-care-freeze-table td { white-space: nowrap; }
+.sc-care-freeze-table tr > *:nth-child(1) { position: sticky; left: 0; z-index: 4; min-width: 96px; background: var(--c-surface); box-shadow: 4px 0 8px -4px rgba(17, 24, 39, 0.12); border-right: 1px solid var(--c-line); }
+.sc-care-freeze-table tr > *:nth-last-child(1) { position: sticky; right: 0; z-index: 4; min-width: 92px; background: var(--c-surface); box-shadow: -4px 0 8px -4px rgba(17, 24, 39, 0.12); border-left: 1px solid var(--c-line); }
+.sc-care-freeze-table thead tr > *:nth-child(1),
+.sc-care-freeze-table thead tr > *:nth-last-child(1) { z-index: 7; background: var(--c-rail); }
+
+/* 167：高龄补贴 15 列宽表左右双侧冻结列 + 4卡统计条 + 4列紧凑弹窗 */
+.sc-es-stat-strip { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px; }
+.sc-es-stat { background: var(--c-surface); border: 1px solid var(--c-line-3); border-radius: var(--r-card); padding: 12px 16px; display: flex; flex-direction: column; gap: 3px; }
+.sc-es-stat__label { font-size: 12px; color: var(--c-muted); }
+.sc-es-stat__value { font-size: 21px; font-weight: 700; color: var(--c-ink); font-variant-numeric: tabular-nums; }
+.sc-es-stat__sub { font-size: 11.5px; color: var(--c-muted); }
+@media (max-width: 900px) { .sc-es-stat-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.sc-es-freeze-wrap { overflow-x: auto; position: relative; }
+.sc-es-freeze-table { border-collapse: separate; border-spacing: 0; }
+.sc-es-freeze-table th, .sc-es-freeze-table td { white-space: nowrap; }
+.sc-es-freeze-table .es-fl-0 { position: sticky; left: 0; z-index: 4; min-width: 96px; background: var(--c-surface); }
+.sc-es-freeze-table .es-fl-1 { position: sticky; left: 96px; z-index: 4; min-width: 162px; background: var(--c-surface); box-shadow: 4px 0 8px -4px rgba(17, 24, 39, 0.12); border-right: 1px solid var(--c-line); }
+.sc-es-freeze-table tr > *:nth-last-child(3) { position: sticky; right: 148px; z-index: 4; min-width: 88px; background: var(--c-surface); box-shadow: -4px 0 8px -4px rgba(17, 24, 39, 0.12); border-left: 1px solid var(--c-line); }
+.sc-es-freeze-table tr > *:nth-last-child(2) { position: sticky; right: 64px; z-index: 4; min-width: 84px; background: var(--c-surface); }
+.sc-es-freeze-table tr > *:nth-last-child(1) { position: sticky; right: 0; z-index: 4; min-width: 64px; background: var(--c-surface); }
+.sc-es-freeze-table thead .es-fl-0,
+.sc-es-freeze-table thead .es-fl-1,
+.sc-es-freeze-table thead tr > *:nth-last-child(3),
+.sc-es-freeze-table thead tr > *:nth-last-child(2),
+.sc-es-freeze-table thead tr > *:nth-last-child(1) { z-index: 7; background: var(--c-rail); }
+#esFormModal .ed2-body { padding: 12px 20px 6px; max-height: none; overflow-y: visible; }
+#esFormModal .ed2-section { margin-bottom: 10px; }
+#esFormModal .ed2-grid { gap: 8px 14px; }

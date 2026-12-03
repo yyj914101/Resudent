@@ -1,0 +1,755 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <!-- P2-1 整改：CSRF token（前端 AJAX 与表单自动携带，配合服务端 before_request 校验） -->
+    <meta name="csrf-token" content="__CSRF__">
+    <title>居民查询</title>
+    <link href="/static/lib/bootstrap.min.css" rel="stylesheet">
+    <!-- AdminLTE v4.8.1 布局打底（MIT；版本/SRI 见 static/lib/adminlte/VERSION.txt）——须在 app.css 之前，令牌覆写才生效 -->
+    <link href="/static/lib/adminlte/css/adminlte.min.css" rel="stylesheet">
+    <!-- bootstrap-icons 保留：图标一期只换壳层，业务页 142 个图标仍依赖本字体（ADR-022 分期） -->
+    <link href="/static/lib/bootstrap-icons.min.css" rel="stylesheet">
+    <!-- 三层令牌（003 / 056 重写）：须在 adminlte 之后、app.css 之前，app.css 的 var() 引用才生效 -->
+    <link href="/static/css/tokens.css" rel="stylesheet">
+    <link href="/static/css/app.css" rel="stylesheet">
+    <!-- 壳层样式（057a）：须在 app.css 之后覆盖 AdminLTE/app.css 的壳层规则 -->
+    <link href="/static/css/shell.css" rel="stylesheet">
+    <!-- 通用组件层（065）：分组胶囊等跨页组件，全局引入以兼容 SPA 导航 -->
+    <link href="/static/css/components.css" rel="stylesheet">
+    <!-- 壳层细节（011：原 base.html 内联样式块外移；须在 app.css 之后保持层叠优先级） -->
+    <link href="/static/css/skeleton.css" rel="stylesheet">
+    <!-- driver.js 离线操作指引（MIT；本地放入 static/lib/driver.css 与 driver.js.iife.js 即生效） -->
+    <link href="/static/lib/driver.css" rel="stylesheet">
+    <link href="/static/css/tour.css" rel="stylesheet">
+    
+<link rel="stylesheet" href="/static/css/pages/resident_list.css">
+
+
+<script src="/static/js/nav_labels_boot.js"></script>
+<script>
+/* 011：权限配置注入（由 Jinja 渲染一次，spa.js 读取）。
+   置于 <head>：SPA 伪导航只替换 #contentArea，不会重跑本块。 */
+window.__SPA_CFG__ = {
+    isAdmin: true,
+    menuRules: [
+        ['a[href="/resident/"]', true],
+        ['a[href="/resident/add"]', true],
+        ['a[href="/shop/"]', true],
+        ['a[href="/dibao/"]', true],
+        ['a[href="/disabled/"]', true],
+        ['a[href="/care/"]', true],
+        ['a[href="/organization/"]', true],
+        ['a[href="/party/"]', true],
+        ['a[href="/party/dues"]', true],
+        ['a[href="/veteran/"]', true],
+        ['a[href="/todo/"]', true],
+        ['a[href="/welfare/"]', true],
+        ['a[href="/mediation/"]', true],
+        ['a[href="/governance/roster/gov_special_visit/"]', true],
+        ['a[href="/governance/roster/gov_stability_risk/"]', true],
+        ['a[href="/governance/roster/gov_mental_health/"]', true],
+        ['a[href="/governance/roster/gov_security_committee/"]', true],
+        ['a[href="/safety/"]', true],
+        ['a[href="/notice/"]', true],
+        ['a[href="/word-form/"]', true],
+        ['a[href="/medical-insurance/"]', true],
+        ['a[href="/certificate/"]', true],
+        ['a[href="/death-report/"]', true],
+        ['a[href="/visit/"]', true],
+        ['a[href="/visit/history"]', true],
+        ['a[href="/reconcile/"]', true]
+    ]
+};
+</script>
+</head>
+<body class="layout-fixed sidebar-expand-lg sc-body">
+    
+
+    <div class="app-wrapper sc-shell">
+        <!-- 巨壳层头：提示条（34px，跨内容列不跨侧栏）+ 顶栏（64px）。
+             整块占 AdminLTE 的 lte-app-header grid 区，提示条才能落在顶栏之上（基线 §4.3 版位）。 -->
+        <div class="app-header sc-header-stack">
+            
+            <nav class="sc-topbar">
+                
+                <button class="sc-icon-btn sc-icon-btn--plain sc-topbar__burger sc-topbar__burger--desktop" type="button"
+                        id="sidebarCollapseBtn" aria-controls="sidebar" aria-expanded="true" aria-label="折叠侧栏">
+                    <svg class="sc-icon sc-icon--18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="/static/lib/lucide/sprite.svg#panel-left-close"></use></svg>
+                </button>
+                <button class="sc-icon-btn sc-icon-btn--plain sc-topbar__burger sc-topbar__burger--mobile" type="button"
+                        onclick="toggleSidebar()" aria-label="展开菜单">
+                    <svg class="sc-icon sc-icon--18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="/static/lib/lucide/sprite.svg#panel-left"></use></svg>
+                </button>
+                <form class="sc-topbar__search" role="search" method="get" action="/resident/">
+                    <svg class="sc-icon sc-icon--16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="/static/lib/lucide/sprite.svg#search"></use></svg>
+                    <input class="sc-search__input" type="search" name="name" id="globalSearch"
+                           placeholder="搜索居民 / 户号 / 身份证号" autocomplete="off" aria-label="搜索居民">
+                    <kbd class="sc-kbd">Ctrl K</kbd>
+                </form>
+                <div class="sc-topbar__cluster">
+                    
+                    <span class="sc-presence" id="presence" title="60 秒内活跃用户数">
+                        <span class="sc-dot sc-dot--pulse"></span><span id="onlineCount">0</span> 人在线
+                    </span>
+                    <span class="sc-sync" id="syncStatus" title="单机模式：数据保存在本机，未启用同步">
+                        <span class="sc-dot sc-dot--muted"></span>本机数据
+                    </span>
+                    <button class="sc-tour-trigger" type="button" id="btnPageTour" hidden title="查看本页操作指引">
+                        <i class="bi bi-question-circle" aria-hidden="true"></i> 指引
+                    </button>
+                    <div class="dropdown">
+                        <button class="sc-usermenu" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+                            <span class="sc-avatar sc-avatar--sm">a</span>
+                            <span class="sc-usermenu__name">admin</span>
+                            <svg class="sc-icon sc-icon--14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="/static/lib/lucide/sprite.svg#chevron-down"></use></svg>
+                        </button>
+                        <ul class="dropdown-menu dropdown-menu-end">
+                            <li><h6 class="dropdown-header small">超级管理员</h6></li>
+                            <li><hr class="dropdown-divider"></li>
+                            <li><a class="dropdown-item" href="#" onclick="showProfile()">个人中心</a></li>
+                            <li><hr class="dropdown-divider"></li>
+                            <li><a class="dropdown-item text-danger" href="/auth/logout">退出登录</a></li>
+                        </ul>
+                    </div>
+                </div>
+            </nav>
+        </div>
+
+        <!-- 侧栏（AdminLTE grid-area: lte-app-sidebar；保留 id="sidebar" 以兼容既有脚本） -->
+
+
+
+<aside class="app-sidebar sc-sidebar" id="sidebar">
+    <div class="sc-sidebar__brand">
+        <span class="sc-sidebar__logo"><svg class="sc-icon sc-icon--20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="/static/lib/lucide/sprite.svg#landmark"></use></svg></span>
+        <span class="sc-sidebar__title" id="systemTitle">村级村务综合管理系统</span>
+    </div>
+
+    <div class="sidebar-menu sc-sidebar__nav">
+        <div id="menu">
+
+            
+            
+            <div class="sc-sidebar__group">
+                <h4 class="sc-sidebar__label">综合工作</h4>
+                <ul class="nav flex-column">
+                    
+                    <li>
+                        <a class="nav-link sc-nav-item" href="/dashboard/">
+                            <svg class="sc-icon sc-icon--18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="/static/lib/lucide/sprite.svg#house"></use></svg><span>首页</span>
+                        </a>
+                    </li>
+                    
+                    <li>
+                        <a class="nav-link sc-nav-item" href="/todo/">
+                            <svg class="sc-icon sc-icon--18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="/static/lib/lucide/sprite.svg#list-todo"></use></svg><span>待办提醒</span>
+                        </a>
+                    </li>
+                    
+                </ul>
+            </div>
+            
+            <div class="sc-sidebar__group">
+                <h4 class="sc-sidebar__label">党建工作</h4>
+                <ul class="nav flex-column">
+                    
+                    <li>
+                        <a class="nav-link sc-nav-item" href="/organization/">
+                            <svg class="sc-icon sc-icon--18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="/static/lib/lucide/sprite.svg#building-2"></use></svg><span>机构管理</span>
+                        </a>
+                    </li>
+                    
+                    <li>
+                        <a class="nav-link sc-nav-item" href="/election/">
+                            <svg class="sc-icon sc-icon--18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="/static/lib/lucide/sprite.svg#check2-square"></use></svg><span>选举管理</span>
+                        </a>
+                    </li>
+                    
+                    <li>
+                        <a class="nav-link sc-nav-item" href="/civilization/">
+                            <svg class="sc-icon sc-icon--18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="/static/lib/lucide/sprite.svg#landmark"></use></svg><span>文明实践站</span>
+                        </a>
+                    </li>
+                    
+                </ul>
+            </div>
+            
+            <div class="sc-sidebar__group">
+                <h4 class="sc-sidebar__label">民生保障</h4>
+                <ul class="nav flex-column">
+                    
+                    <li>
+                        <a class="nav-link sc-nav-item" href="/medical-insurance/">
+                            <svg class="sc-icon sc-icon--18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="/static/lib/lucide/sprite.svg#heart-pulse"></use></svg><span>社会保障</span>
+                        </a>
+                    </li>
+                    
+                    <li>
+                        <a class="nav-link sc-nav-item" href="/dibao/">
+                            <svg class="sc-icon sc-icon--18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="/static/lib/lucide/sprite.svg#heart-handshake"></use></svg><span>民政对象管理</span>
+                        </a>
+                    </li>
+                    
+                </ul>
+            </div>
+            
+            <div class="sc-sidebar__group">
+                <h4 class="sc-sidebar__label">社区治理</h4>
+                <ul class="nav flex-column">
+                    
+                    <li>
+                        <a class="nav-link sc-nav-item" href="/resident/">
+                            <svg class="sc-icon sc-icon--18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="/static/lib/lucide/sprite.svg#users"></use></svg><span>居民管理</span>
+                        </a>
+                    </li>
+                    
+                    <li>
+                        <a class="nav-link sc-nav-item" href="/mediation/">
+                            <svg class="sc-icon sc-icon--18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="/static/lib/lucide/sprite.svg#messages-square"></use></svg><span>综治管理</span>
+                        </a>
+                    </li>
+                    
+                    <li>
+                        <a class="nav-link sc-nav-item" href="/visit/">
+                            <svg class="sc-icon sc-icon--18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="/static/lib/lucide/sprite.svg#heart-handshake"></use></svg><span>走访关爱</span>
+                        </a>
+                    </li>
+                    
+                    <li>
+                        <a class="nav-link sc-nav-item" href="/safety/">
+                            <svg class="sc-icon sc-icon--18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="/static/lib/lucide/sprite.svg#folder-open"></use></svg><span>安全工作</span>
+                        </a>
+                    </li>
+                    
+                    <li>
+                        <a class="nav-link sc-nav-item" href="/safety/emergency">
+                            <svg class="sc-icon sc-icon--18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="/static/lib/lucide/sprite.svg#list-checks"></use></svg><span>应急管理</span>
+                        </a>
+                    </li>
+                    
+                    <li>
+                        <a class="nav-link sc-nav-item" href="/sanitation/">
+                            <svg class="sc-icon sc-icon--18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="/static/lib/lucide/sprite.svg#wrench"></use></svg><span>环卫工作</span>
+                        </a>
+                    </li>
+                    
+                    <li>
+                        <a class="nav-link sc-nav-item" href="/death-report/">
+                            <svg class="sc-icon sc-icon--18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="/static/lib/lucide/sprite.svg#book-open"></use></svg><span>死亡上报</span>
+                        </a>
+                    </li>
+                    
+                </ul>
+            </div>
+            
+            <div class="sc-sidebar__group">
+                <h4 class="sc-sidebar__label">便民服务</h4>
+                <ul class="nav flex-column">
+                    
+                    <li>
+                        <a class="nav-link sc-nav-item" href="/veteran/">
+                            <svg class="sc-icon sc-icon--18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="/static/lib/lucide/sprite.svg#shield-check"></use></svg><span>退役军人服务</span>
+                        </a>
+                    </li>
+                    
+                    <li>
+                        <a class="nav-link sc-nav-item" href="/certificate/">
+                            <svg class="sc-icon sc-icon--18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="/static/lib/lucide/sprite.svg#scroll-text"></use></svg><span>证明开具</span>
+                        </a>
+                    </li>
+                    
+                    <li>
+                        <a class="nav-link sc-nav-item" href="/demand/">
+                            <svg class="sc-icon sc-icon--18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="/static/lib/lucide/sprite.svg#inbox"></use></svg><span>民生诉求</span>
+                        </a>
+                    </li>
+                    
+                    <li>
+                        <a class="nav-link sc-nav-item" href="/notice/">
+                            <svg class="sc-icon sc-icon--18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="/static/lib/lucide/sprite.svg#megaphone"></use></svg><span>补贴公示</span>
+                        </a>
+                    </li>
+                    
+                </ul>
+            </div>
+            
+            <div class="sc-sidebar__group">
+                <h4 class="sc-sidebar__label">数据管理</h4>
+                <ul class="nav flex-column">
+                    
+                    <li>
+                        <a class="nav-link sc-nav-item" href="/dynatable/">
+                            <svg class="sc-icon sc-icon--18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="/static/lib/lucide/sprite.svg#database"></use></svg><span>台账建表</span>
+                        </a>
+                    </li>
+                    
+                    <li>
+                        <a class="nav-link sc-nav-item" href="/import/batches">
+                            <svg class="sc-icon sc-icon--18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="/static/lib/lucide/sprite.svg#database-zap"></use></svg><span>导入批次</span>
+                        </a>
+                    </li>
+                    
+                </ul>
+            </div>
+            
+
+        </div>
+    </div>
+
+    <div class="sc-sidebar__bottom">
+        <div class="sc-sidebar__divider"></div>
+        
+        <a class="nav-link sc-nav-item"
+           href="/settings/center">
+            <svg class="sc-icon sc-icon--18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="/static/lib/lucide/sprite.svg#settings"></use></svg><span>设置</span>
+        </a>
+        
+        <div class="sc-user-card">
+            <span class="sc-avatar">a</span>
+            <div class="sc-user-card__text">
+                <span class="sc-user-card__name">admin</span>
+                <span class="sc-user-card__role">超级管理员</span>
+            </div>
+            <a class="sc-icon-btn sc-icon-btn--plain" href="/auth/logout" aria-label="退出登录">
+                <svg class="sc-icon sc-icon--16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="/static/lib/lucide/sprite.svg#log-out"></use></svg>
+            </a>
+        </div>
+    </div>
+</aside>
+
+        <!-- 内容区（AdminLTE .app-main：无显式 grid-area，由 .app-wrapper 的 grid 自动落入右上区下方的 1fr 轨道） -->
+        <main class="app-main" id="contentWrapper">
+            <!-- 顶部标签栏 -->
+            <div class="tab-bar" id="tabBar">
+                <div class="tab-scroll" id="tabScroll"></div>
+            </div>
+            
+            <h1 id="pageTitle"></h1>
+            <div class="container-fluid sc-main-inner" id="contentArea">
+                
+                
+                
+                
+
+
+<nav class="sc-chips" aria-label="模块内导航">
+  <div class="sc-chips__row">
+    <a class="sc-chip is-active" href="/resident/#tab=query" title="居民查询">居民查询</a>
+    <a class="sc-chip" href="/resident/add#tab=add" title="新增居民">新增居民</a>
+    <a class="sc-chip" href="/shop/#tab=shop" title="店铺信息">店铺信息</a>
+    <a class="sc-chip" href="/shop/facility/#tab=shop-facility" title="基础设施分布">设施分布</a>
+  </div>
+</nav>
+
+
+<div class="rq-page">
+    <header class="sc-page-head">
+        <div class="sc-page-head__title">
+            <h2 class="sc-page-head__name">居民查询</h2>
+            <p class="sc-page-head__meta">首屏直出辖区在册人口概览 · 支持按人明细 / 按户汇总无缝切换 · 组别与流入快筛 · 页内拖拽批量导入</p>
+        </div>
+        <div class="sc-page-head__actions">
+            <button type="button" class="sc-btn sc-btn--secondary" id="btnImportOpen"><i class="bi bi-upload"></i> 批量导入</button>
+            <button type="button" class="sc-btn sc-btn--secondary" id="btnExport"><i class="bi bi-download"></i> <span id="exportLabel">导出明细</span></button>
+            <a class="sc-btn sc-btn--primary" href="/resident/add"><i class="bi bi-plus-circle"></i> 新增居民</a>
+        </div>
+    </header>
+
+    
+    <section class="rq-kpi-grid" aria-label="辖区人口核心指标">
+        <button type="button" class="rq-kpi-card is-selected" data-kpi="all" id="kpiAll">
+            <div class="rq-kpi-label"><span>在册居民总数</span><span class="adr-badge">含流入党员</span></div>
+            <div class="rq-kpi-val" id="kpiActiveVal">--</div>
+            <div class="rq-kpi-sub" id="kpiActiveSub">全库加载中...</div>
+        </button>
+        <button type="button" class="rq-kpi-card" data-kpi="household" id="kpiHousehold">
+            <div class="rq-kpi-label"><span>在册总户数</span><span class="adr-badge">按户汇总</span></div>
+            <div class="rq-kpi-val" id="kpiHhVal">--</div>
+            <div class="rq-kpi-sub">点击直接切换至「按户汇总」视图</div>
+        </button>
+        <button type="button" class="rq-kpi-card" data-kpi="inflow" id="kpiInflow">
+            <div class="rq-kpi-label"><span>流入人员（党员户籍不在）</span><span class="adr-badge adr-badge--info">计入首页</span></div>
+            <div class="rq-kpi-val" id="kpiInflowVal">--</div>
+            <div class="rq-kpi-sub">点击一键筛选流动状态 =「流入」</div>
+        </button>
+        <button type="button" class="rq-kpi-card" data-kpi="inactive" id="kpiInactive">
+            <div class="rq-kpi-label"><span>已死亡 / 迁出</span><span class="adr-badge adr-badge--danger">历史留档</span></div>
+            <div class="rq-kpi-val rq-kpi-val--warn" id="kpiInactiveVal">--</div>
+            <div class="rq-kpi-sub" id="kpiInactiveSub">含死亡时间留痕与状态追溯</div>
+        </button>
+    </section>
+
+    
+    <div class="rq-rail-bar">
+        <div class="rq-seg-group" id="groupRail" role="tablist" aria-label="所在组快筛">
+            <button type="button" class="rq-seg-btn is-active" data-group="">全部</button>
+        </div>
+        <div class="rq-seg-group" data-mode-group id="modeToggle" role="tablist" aria-label="查询口径切换">
+            <button type="button" class="rq-seg-btn mode-btn is-active" data-mode="detail">居民明细</button>
+            <button type="button" class="rq-seg-btn mode-btn" data-mode="household">按户汇总</button>
+        </div>
+    </div>
+
+    
+    <section class="rq-filter-card">
+        <form class="rq-toolbar" id="searchForm" autocomplete="off">
+            <input type="text" class="sc-input rq-input-kw" id="searchKeyword" placeholder="姓名 / 身份证号 / 电话 / 户号（回车查询）">
+            <select class="sc-select" id="searchStatus" style="width:118px" aria-label="人员状态">
+                <option value="">全部状态</option>
+                <option value="normal">正常</option>
+                <option value="deceased">已死亡</option>
+                <option value="moved_out">迁出</option>
+            </select>
+            <select class="sc-select" id="searchFlowStatus" style="width:118px" aria-label="流动状态">
+                <option value="">全部流动</option>
+                <option value="常住">常住</option>
+                <option value="流入">流入</option>
+                <option value="流出">流出</option>
+            </select>
+            <select class="sc-select" id="searchHouseholdProp" style="width:152px" aria-label="户属性或标签">
+                <option value="">全部标签/户属性</option>
+            </select>
+            <button type="submit" class="sc-btn sc-btn--primary" id="btnSearch"><i class="bi bi-search"></i> 查询</button>
+            <button type="button" class="sc-btn sc-btn--secondary" id="btnReset"><i class="bi bi-arrow-counterclockwise"></i> 重置</button>
+            <button type="button" class="sc-btn sc-btn--secondary" id="btnToggleAdv">
+                <i class="bi bi-sliders"></i> 高级筛选<span class="rq-btn-count" id="advCount" style="display:none">0</span>
+            </button>
+            <div class="rq-toolbar-spacer"></div>
+            <span class="sc-pagination__stat" id="statsText"></span>
+        </form>
+
+        
+        <div class="rq-adv-drawer" id="advancedSearch" style="display:none">
+            <div class="rq-adv-grid">
+                <div class="rq-adv-field">
+                    <label class="rq-adv-label" for="searchGender">性别</label>
+                    <select class="sc-select" id="searchGender">
+                        <option value="">全部</option>
+                        <option value="男">男</option>
+                        <option value="女">女</option>
+                    </select>
+                </div>
+                <div class="rq-adv-field">
+                    <label class="rq-adv-label">年龄区间</label>
+                    <div class="rq-age-pair">
+                        <input type="number" class="sc-input" id="searchAgeMin" placeholder="最小" min="0" max="150">
+                        <span style="color:var(--rq-muted)">—</span>
+                        <input type="number" class="sc-input" id="searchAgeMax" placeholder="最大" min="0" max="150">
+                    </div>
+                </div>
+                <div class="rq-adv-field">
+                    <label class="rq-adv-label" for="searchPoliticsStatus">政治面貌</label>
+                    <select class="sc-select" id="searchPoliticsStatus"><option value="">全部</option></select>
+                </div>
+                <div class="rq-adv-field">
+                    <label class="rq-adv-label" for="searchHouseholdType">户口类型</label>
+                    <select class="sc-select" id="searchHouseholdType"><option value="">全部</option></select>
+                </div>
+                <div class="rq-adv-field">
+                    <label class="rq-adv-label" for="searchVillageGroup">所在组</label>
+                    <select class="sc-select" id="searchVillageGroup"><option value="">全部</option></select>
+                </div>
+                <div class="rq-adv-field">
+                    <label class="rq-adv-label" for="searchAddress">家庭住址（模糊）</label>
+                    <input type="text" class="sc-input" id="searchAddress" placeholder="小区 / 门牌关键字">
+                </div>
+                <div class="rq-adv-field">
+                    <label class="rq-adv-label" for="searchHouseholdCode">户号（精确）</label>
+                    <input type="text" class="sc-input rq-mono" id="searchHouseholdCode" placeholder="如 H0001">
+                </div>
+                <div class="rq-adv-field">
+                    <label class="rq-adv-label" for="searchPhone">联系电话</label>
+                    <input type="text" class="sc-input rq-mono" id="searchPhone" placeholder="输入电话号码">
+                </div>
+            </div>
+        </div>
+
+        
+        <div class="rq-active-chips" id="activeChips"></div>
+    </section>
+
+    
+    <section class="sc-card">
+        <div class="sc-table-wrap">
+            <table class="sc-table" id="residentTable">
+                <thead id="tableHead">
+                    <tr id="detailHead">
+                        <th class="sc-table__th" style="width:48px">#</th>
+                        <th class="sc-table__th" style="width:140px">姓名 / 性别 / 年龄</th>
+                        <th class="sc-table__th" style="width:168px">身份证号（脱敏）</th>
+                        <th class="sc-table__th" style="width:126px">联系电话</th>
+                        <th class="sc-table__th">所在组 / 家庭住址</th>
+                        <th class="sc-table__th" style="width:136px">政治面貌 / 户口类型</th>
+                        <th class="sc-table__th" style="width:130px">关系 / 标签</th>
+                        <th class="sc-table__th" style="width:132px">状态 / 流动</th>
+                        <th class="sc-table__th" style="width:152px">操作</th>
+                    </tr>
+                    <tr id="householdHead" style="display:none">
+                        <th class="sc-table__th" style="width:48px">#</th>
+                        <th class="sc-table__th" style="width:148px">户主姓名 / 户号</th>
+                        <th class="sc-table__th">所在组 / 家庭住址</th>
+                        <th class="sc-table__th" style="width:168px">户主身份证号</th>
+                        <th class="sc-table__th" style="width:126px">户主联系电话</th>
+                        <th class="sc-table__th" style="width:86px">家庭人数</th>
+                        <th class="sc-table__th" style="width:150px">户属性 / 异常提示</th>
+                        <th class="sc-table__th" style="width:162px">操作</th>
+                    </tr>
+                </thead>
+                <tbody id="residentTbody">
+                    <tr><td colspan="9" class="text-center text-muted py-4">正在加载辖区居民档案...</td></tr>
+                </tbody>
+            </table>
+        </div>
+
+        <div class="sc-pagination">
+            <div class="sc-row-actions">
+                <span class="sc-pagination__stat">共 <strong id="totalCount">0</strong> 条<span id="pageInfo"></span></span>
+                <select class="sc-select" id="pageSizeSelect" style="height:28px;font-size:12px" aria-label="每页条数">
+                    <option value="20" selected>20 条/页</option>
+                    <option value="50">50 条/页</option>
+                    <option value="100">100 条/页</option>
+                </select>
+                <span class="sc-pagination__stat" id="footerInfo">每页 20 条</span>
+            </div>
+            <div class="sc-row-actions">
+                <ul class="sc-pagination__pager" id="pagination"></ul>
+                <span class="sc-pagination__stat">跳至</span>
+                <input type="number" class="sc-input" id="jumpPage" min="1" style="width:60px;height:30px;text-align:center">
+                <span class="sc-pagination__stat">页</span>
+                <button type="button" class="sc-btn sc-btn--secondary" id="btnJumpPage" style="height:30px">GO</button>
+            </div>
+        </div>
+    </section>
+</div>
+
+
+<div class="modal fade" id="importModal" tabindex="-1" aria-labelledby="importModalTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content sc-modal">
+            <div class="modal-header sc-modal__header">
+                <div>
+                    <h5 class="modal-title sc-modal__title" id="importModalTitle">批量导入居民主档台账</h5>
+                    <div class="rq-cell-sub">页内完成标准模板快速导入，保留当前查询上下文</div>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="关闭"></button>
+            </div>
+            <div class="modal-body sc-modal__body">
+                <div class="rq-rule-chips">
+                    <span class="adr-badge">已死亡 + 死亡时间自动落库</span>
+                    <span class="adr-badge">缺户主姓名自动按户号回填</span>
+                    <span class="adr-badge">党员户籍不在 → 流入</span>
+                    <span class="adr-badge">所在组规范为 1组~4组</span>
+                    <span class="adr-badge">是否残疾/退休仅留 ext_data</span>
+                </div>
+                <div class="rq-drop-zone" id="importDropZone" tabindex="0" role="button" aria-label="点击或拖拽上传 Excel 文件">
+                    <input type="file" id="importFileInput" accept=".xlsx,.xls,.xlsb,.csv,.xlsm" style="display:none">
+                    <div class="rq-drop-zone__title" id="importDropTitle">点击选择或拖拽居民台账 Excel 文件到此处</div>
+                    <div class="rq-drop-zone__desc">支持 .xlsx 标准模板快速导入；如需自定义列映射请点击左下角进入高级映射</div>
+                </div>
+                <div class="rq-import-mode">
+                    <label><input type="radio" name="importMode" value="append" checked> 仅新增（跳过已有身份证）</label>
+                    <label><input type="radio" name="importMode" value="overwrite"> 覆盖更新（非空字段更新）</label>
+                </div>
+                <div class="rq-import-res" id="importResultBox"></div>
+            </div>
+            <div class="modal-footer sc-modal__footer" style="justify-content:space-between">
+                <a class="sc-btn sc-btn--secondary" href="/resident/add?tab=custom" id="btnGoCustomMap">高级自定义映射 &rarr;</a>
+                <div style="display:flex;gap:8px">
+                    <button type="button" class="sc-btn sc-btn--secondary" data-bs-dismiss="modal">关闭</button>
+                    <button type="button" class="sc-btn sc-btn--primary" id="btnImportSubmit">开始导入</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 062 P4 v4.0：户详情弹窗（外层 .modal.fade 供 BS 5 JS 驱动，内层 sc-modal） -->
+<div class="modal fade" id="detailModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-xl">
+        <div class="sc-modal" role="dialog" aria-modal="true" style="width:100%;max-height:calc(100vh - 3.5rem);overflow:auto">
+            <header class="sc-modal__header">
+                <h3 class="sc-modal__title" id="detailModalTitle">户信息</h3>
+                <button type="button" class="sc-icon-btn" data-bs-dismiss="modal" aria-label="关闭"><i class="bi bi-x-lg"></i></button>
+            </header>
+            <div class="sc-modal__divider"></div>
+            <div class="sc-modal__body" id="detailModalBody">
+                <div class="text-center py-5"><div class="spinner-border text-primary"></div></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 成员详情子弹窗 -->
+<div class="modal fade" id="memberDetailModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="sc-modal" role="dialog" aria-modal="true" style="width:100%;max-height:calc(100vh - 3.5rem);overflow:auto">
+            <header class="sc-modal__header">
+                <h3 class="sc-modal__title" id="memberDetailTitle">居民信息</h3>
+                <button type="button" class="sc-icon-btn" data-bs-dismiss="modal" aria-label="关闭"><i class="bi bi-x-lg"></i></button>
+            </header>
+            <div class="sc-modal__divider"></div>
+            <div class="sc-modal__body" id="memberDetailBody">
+                <div class="text-center py-4"><div class="spinner-border text-info"></div></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 新增家庭成员子弹窗（由户详情弹窗内打开） -->
+<div class="modal fade" id="addMemberModal" tabindex="-1" data-bs-backdrop="static" aria-hidden="true">
+    <div class="modal-dialog sc-modal-dialog">
+        <div class="sc-modal sc-modal--lg" role="dialog" aria-modal="true" style="width:100%;max-height:calc(100vh - 3.5rem);overflow:auto">
+            <form id="addMemberForm" novalidate>
+                <header class="sc-modal__header">
+                    <h3 class="sc-modal__title">新增家庭成员</h3>
+                    <button type="button" class="sc-icon-btn" data-bs-dismiss="modal" aria-label="关闭"><i class="bi bi-x-lg"></i></button>
+                </header>
+                <div class="sc-modal__divider"></div>
+                <div class="sc-modal__body sc-modal__body--grid">
+                    <input type="hidden" name="household_code" value="">
+                    <div class="sc-field">
+                        <label class="sc-field__label" for="am_name">姓名<span class="sc-field__required">*</span></label>
+                        <input type="text" class="sc-input" name="name" id="am_name" required>
+                    </div>
+                    <div class="sc-field">
+                        <label class="sc-field__label" for="am_id_card">身份证号<span class="sc-field__required">*</span></label>
+                        <input type="text" class="sc-input" name="id_card" id="am_id_card" required>
+                    </div>
+                    <div class="sc-field">
+                        <label class="sc-field__label" for="am_gender">性别<span class="sc-field__required">*</span></label>
+                        <select class="sc-select" name="gender" id="am_gender" required>
+                            <option value="">请选择</option>
+                            <option value="男">男</option>
+                            <option value="女">女</option>
+                        </select>
+                    </div>
+                    <div class="sc-field">
+                        <label class="sc-field__label" for="am_birth_date">出生日期</label>
+                        <input type="date" class="sc-input" name="birth_date" id="am_birth_date">
+                    </div>
+                    <div class="sc-field">
+                        <label class="sc-field__label" for="am_relationship">与户主关系<span class="sc-field__required">*</span></label>
+                        <select class="sc-select dict-sm" name="relationship" id="am_relationship" data-dict="与户主关系" required>
+                            <option value="">请选择</option>
+                        </select>
+                    </div>
+                    <div class="sc-field">
+                        <label class="sc-field__label" for="am_village_group">所在组</label>
+                        <select class="sc-select dict-sm" name="village_group" id="am_village_group" data-dict="所在组">
+                            <option value="">留空默认户主所在组</option>
+                        </select>
+                    </div>
+                    <div class="sc-field">
+                        <label class="sc-field__label" for="am_nation">民族<span class="sc-field__required">*</span></label>
+                        <select class="sc-select dict-sm" name="nation" id="am_nation" data-dict="民族" required>
+                            <option value="">请选择</option>
+                        </select>
+                    </div>
+                    <div class="sc-field">
+                        <label class="sc-field__label" for="am_phone">电话号码</label>
+                        <input type="text" class="sc-input" name="phone" id="am_phone">
+                    </div>
+                    <div class="sc-field">
+                        <label class="sc-field__label" for="am_politics_status">政治面貌<span class="sc-field__required">*</span></label>
+                        <select class="sc-select dict-sm" name="politics_status" id="am_politics_status" data-dict="政治面貌" required>
+                            <option value="">请选择</option>
+                        </select>
+                    </div>
+                    <div class="sc-field">
+                        <label class="sc-field__label" for="am_education">学历<span class="sc-field__required">*</span></label>
+                        <select class="sc-select dict-sm" name="education" id="am_education" data-dict="学历" required>
+                            <option value="">请选择</option>
+                        </select>
+                    </div>
+                    <div class="sc-field">
+                        <label class="sc-field__label" for="am_health_status">健康状态<span class="sc-field__required">*</span></label>
+                        <select class="sc-select dict-sm" name="health_status" id="am_health_status" data-dict="健康状态" required>
+                            <option value="">请选择</option>
+                        </select>
+                    </div>
+                    <div class="sc-field">
+                        <label class="sc-field__label" for="am_marital_status">婚姻状况</label>
+                        <select class="sc-select dict-sm" name="marital_status" id="am_marital_status" data-dict="婚姻状况">
+                            <option value="">请选择</option>
+                        </select>
+                    </div>
+                    <div class="sc-field">
+                        <label class="sc-field__label" for="am_military_status">兵役状况<span class="sc-field__required">*</span></label>
+                        <select class="sc-select dict-sm" name="military_status" id="am_military_status" data-dict="兵役状况" required>
+                            <option value="">请选择</option>
+                        </select>
+                    </div>
+                    <div class="sc-field">
+                        <label class="sc-field__label" for="am_bank_name">开户行</label>
+                        <select class="sc-select dict-sm" name="bank_name" id="am_bank_name" data-dict="开户行">
+                            <option value="">请选择</option>
+                        </select>
+                    </div>
+                    <div class="sc-field">
+                        <label class="sc-field__label" for="am_bank_card">银行帐号</label>
+                        <input type="text" class="sc-input" name="bank_card" id="am_bank_card">
+                    </div>
+                    <div class="sc-field sc-field--full sc-field--top">
+                        <label class="sc-field__label" for="am_remark">备注</label>
+                        <textarea class="sc-textarea" name="remark" id="am_remark" rows="2"></textarea>
+                    </div>
+                </div>
+                <div class="sc-modal__divider"></div>
+                <footer class="sc-modal__footer">
+                    <button type="button" class="sc-btn sc-btn--secondary" data-bs-dismiss="modal">取消</button>
+                    <button type="button" class="sc-btn sc-btn--primary" id="btnAddMemberSubmit"><i class="bi bi-check-lg"></i> 确认新增</button>
+                </footer>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script src="/static/js/pages/resident_detail_modal.js"></script>
+
+            </div>
+        </main>
+    </div>
+    
+
+    <script src="/static/lib/jquery.min.js"></script>
+    <script src="/static/lib/bootstrap.bundle.min.js"></script>
+    <script src="/static/js/app.js"></script>
+    <script src="/static/js/crud.js"></script>
+    
+<script>window.__RESIDENT_INIT__ = { name: "" };</script>
+<script src="/static/js/pages/resident_list.js"></script>
+
+    <!-- 壳层运行时（011：原 base.html 内联脚本块外移；置于 extra_js 之后，与原位置时序一致） -->
+    <script src="/static/js/spa.js"></script>
+    <!-- 壳层交互（057a：折叠 + localStorage + Ctrl K + 提示条关闭）；禁止并入 spa.js（ADR-022 §一-4） -->
+    <script src="/static/js/shell.js"></script>
+    <script src="/static/lib/driver.js.iife.js"></script>
+    <script src="/static/js/tour_registry.js"></script>
+
+<!-- Profile Modal -->
+<div class="modal fade" id="profileModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered modal-sm"><div class="modal-content" style="border-radius:16px;">
+        <div class="modal-header" style="border-radius:16px 16px 0 0;"><h6 class="modal-title"><i class="bi bi-person-circle me-2"></i>个人中心</h6>
+            <button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+        <div class="modal-body text-center py-4">
+            <i class="bi bi-person-circle" style="font-size:4rem;color:var(--color-primary);"></i>
+            <h5 class="mt-2">admin</h5>
+            <p class="text-muted mb-0"><span class="sc-badge sc-badge--info">超级管理员</span></p>
+            <hr>
+            <div class="text-start small">
+                <div class="d-flex justify-content-between mb-1"><span class="text-muted">用户名</span><span>admin</span></div>
+                <div class="d-flex justify-content-between mb-1"><span class="text-muted">姓名</span><span>-</span></div>
+                <div class="d-flex justify-content-between mb-1"><span class="text-muted">角色</span><span>超级管理员</span></div>
+                <div class="d-flex justify-content-between"><span class="text-muted">上次登录</span><span>__DATETIME__</span></div>
+            </div>
+        </div>
+        <div class="modal-footer justify-content-center">
+            <button type="button" class="sc-btn sc-btn--secondary" data-bs-dismiss="modal">关闭</button>
+            <a href="/auth/logout" class="sc-btn sc-btn--danger"><i class="bi bi-box-arrow-right"></i> 退出登录</a>
+        </div>
+    </div></div>
+</div>
+</body>
+</html>

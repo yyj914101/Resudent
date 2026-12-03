@@ -1,0 +1,242 @@
+{% extends "base.html" %}
+{% from 'components/_macros/module_tabs.html' import module_tabs %}
+{% block title %}环卫工作{% endblock %}
+{% block page_title %}环卫工作{% endblock %}
+
+{% block extra_css %}
+<link href="{{ url_for('static', filename='css/pages/import_modal_v2.css') }}" rel="stylesheet">
+<link href="{{ url_for('static', filename='css/pages/sanitation_index.css') }}" rel="stylesheet">
+{% endblock %}
+
+{% block content %}
+<div class="sanitation-dashboard">
+    <div class="sanitation-dashboard__container">
+{%- set _mt = module_tabs('sanitation', 'index') -%}{%- if _mt %}{{ _mt }}{% endif -%}
+        <header class="sc-page-head">
+            <div class="sc-page-head__title">
+                <h2 class="sc-page-head__name">环卫工作</h2>
+                <p class="sc-page-head__meta">清洁工花名册（8 列）与垃圾桶点位（6 列）双物理台账直达 · 整治记录及专项表走软表 V2 挂载 · 指标与看板同源</p>
+            </div>
+            <div class="sc-page-head__actions" id="sanHeadActions"></div>
+        </header>
+
+        <section class="sc-vet-stat-strip" id="sanitationStats" aria-label="环卫工作指标" style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:14px">
+            <article class="sanitation-dashboard__card sanitation-dashboard__stat">
+                <div class="sanitation-dashboard__stat-label">保洁在岗人数（M-01）</div>
+                <div class="sanitation-dashboard__stat-value" id="sanitationHeadcount">-</div>
+            </article>
+            <article class="sanitation-dashboard__card sanitation-dashboard__stat">
+                <div class="sanitation-dashboard__stat-label">月工资标准合计</div>
+                <div class="sanitation-dashboard__stat-value" id="sanitationSalaryTotal">¥0.00</div>
+            </article>
+            <article class="sanitation-dashboard__card sanitation-dashboard__stat">
+                <div class="sanitation-dashboard__stat-label">垃圾桶点位数（M-02）</div>
+                <div class="sanitation-dashboard__stat-value sanitation-dashboard__stat-value--success" id="sanitationSiteCount">-</div>
+            </article>
+            <article class="sanitation-dashboard__card sanitation-dashboard__stat">
+                <div class="sanitation-dashboard__stat-label">垃圾箱合计个数（解析）</div>
+                <div class="sanitation-dashboard__stat-value" id="sanitationBinsTotal">0 个</div>
+            </article>
+        </section>
+
+        <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px">
+            <div class="sc-care-seg" role="tablist" style="display:inline-flex;background:var(--c-active);padding:3px;border-radius:8px;gap:3px">
+                <button type="button" class="sc-btn san-tab-btn is-active" data-tab="cleaners">清洁工花名册及路段 (<span id="cntCleaners">0</span>)</button>
+                <button type="button" class="sc-btn san-tab-btn" data-tab="bins">垃圾桶点位及负责人 (<span id="cntBins">0</span>)</button>
+                <button type="button" class="sc-btn san-tab-btn" data-tab="v2ext">软表 V2 扩展台账</button>
+            </div>
+            <span style="font-size:12px;color:var(--c-muted)">身份证号与电话自动 R12 加密，列表与导出按权限脱敏</span>
+        </div>
+
+        <!-- Tab 1：清洁工花名册及路段 -->
+        <section class="sc-card san-pane" id="paneCleaners">
+            <div class="sc-toolbar">
+                <input type="text" class="sc-input" id="clQ" placeholder="保洁人 / 身份证 / 路段 / 负责人" style="width:220px">
+                <select class="sc-select" id="clLeader" style="width:150px"><option value="">全部路段负责人</option></select>
+                <button type="button" class="sc-btn sc-btn--primary" onclick="loadCleaners()"><i class="bi bi-search"></i> 查询</button>
+                <button type="button" class="sc-btn sc-btn--secondary" onclick="resetCleaners()">重置</button>
+            </div>
+            <div class="sc-table-wrap">
+                <table class="sc-table" id="cleanersTable">
+                    <thead class="sc-table__head">
+                        <tr>
+                            <th class="sc-table__th sc-table__th--center" style="width:54px">序号</th>
+                            <th class="sc-table__th">路段保洁人</th>
+                            <th class="sc-table__th">身份证号码</th>
+                            <th class="sc-table__th">联系电话</th>
+                            <th class="sc-table__th">负责路段</th>
+                            <th class="sc-table__th sc-table__th--center">工资标准（元/月）</th>
+                            <th class="sc-table__th">路段负责人</th>
+                            <th class="sc-table__th">备注</th>
+                            <th class="sc-table__th">操作</th>
+                        </tr>
+                    </thead>
+                    <tbody id="cleanersBody"></tbody>
+                </table>
+            </div>
+            <div class="sc-pagination"><span class="sc-pagination__stat" id="cleanersStat">共 0 条</span></div>
+        </section>
+
+        <!-- Tab 2：垃圾桶点位及负责人 -->
+        <section class="sc-card san-pane" id="paneBins" style="display:none">
+            <div class="sc-toolbar">
+                <input type="text" class="sc-input" id="bnQ" placeholder="居民小组 / 清理责任人 / 街段垃圾箱" style="width:230px">
+                <select class="sc-select" id="bnGroup" style="width:140px"><option value="">全部居民小组</option></select>
+                <button type="button" class="sc-btn sc-btn--primary" onclick="loadBins()"><i class="bi bi-search"></i> 查询</button>
+                <button type="button" class="sc-btn sc-btn--secondary" onclick="resetBins()">重置</button>
+            </div>
+            <div class="sc-table-wrap">
+                <table class="sc-table" id="binsTable">
+                    <thead class="sc-table__head">
+                        <tr>
+                            <th class="sc-table__th sc-table__th--center" style="width:54px">序号</th>
+                            <th class="sc-table__th">居民小组</th>
+                            <th class="sc-table__th">清理责任人</th>
+                            <th class="sc-table__th">负责街段垃圾箱及个数</th>
+                            <th class="sc-table__th sc-table__th--center">解析箱数</th>
+                            <th class="sc-table__th">电话</th>
+                            <th class="sc-table__th">备注</th>
+                            <th class="sc-table__th">操作</th>
+                        </tr>
+                    </thead>
+                    <tbody id="binsBody"></tbody>
+                </table>
+            </div>
+            <div class="sc-pagination"><span class="sc-pagination__stat" id="binsStat">共 0 条</span></div>
+        </section>
+
+        <!-- Tab 3：软表 V2 扩展台账 -->
+        <section class="sc-card san-pane" id="paneV2" style="display:none;padding:28px;text-align:center">
+            <h3 style="margin:0 0 8px;font-size:15px;color:var(--c-ink)">环卫整治记录及其他临时环卫台账（统一走软表 V2 引擎）</h3>
+            <p style="margin:0 0 16px;font-size:12.5px;color:var(--c-muted)">支持直接上传《环境整治记录》《公厕管护台账》等任意 Excel，自动挂载至环卫工作胶囊行，零 404。</p>
+            <div style="display:flex;justify-content:center;gap:10px;flex-wrap:wrap">
+                <a class="sc-btn sc-btn--primary" href="/dynatable/upload?module_key=sanitation"><i class="bi bi-cloud-arrow-up"></i> 软表 V2 极速传表</a>
+                {% for r in rosters %}
+                <a class="sc-btn sc-btn--secondary" href="/sanitation/roster/{{ r.code }}/"><i class="bi bi-table"></i> {{ r.name }}{% if not r.built %}（台账尚未建立）{% endif %}</a>
+                {% endfor %}
+            </div>
+            <p style="margin:14px 0 0;font-size:12px;color:var(--c-muted)">历史软表规范列指引：环卫保洁队伍（队伍名称 / 在岗人数）· 环卫设施点位（点位名称 / 所在位置）· 环卫整治记录（整治日期 / 整治类型）</p>
+        </section>
+    </div>
+</div>
+
+<!-- 清洁工编辑弹窗 -->
+<div class="modal fade" id="cleanerFormModal" tabindex="-1">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="ed2-shell" role="dialog" aria-modal="true">
+            <form id="cleanerForm">
+                <input type="hidden" name="id" id="clFormId">
+                <header class="ed2-header">
+                    <div>
+                        <h3 class="ed2-title" id="clFormTitle">新增清洁工</h3>
+                        <p class="ed2-subtitle">适配 8 列真实花名册，身份证号与联系电话自动 R12 加密</p>
+                    </div>
+                    <button type="button" class="ed2-close" data-bs-dismiss="modal" aria-label="关闭"><i class="bi bi-x-lg"></i></button>
+                </header>
+                <div class="ed2-body">
+                    <div class="ed2-grid" style="grid-template-columns:repeat(2,minmax(0,1fr))">
+                        <div class="ed2-field"><label class="ed2-label" for="clName">路段保洁人<span class="sc-field__required">*</span></label><input type="text" class="sc-input" name="name" id="clName" required></div>
+                        <div class="ed2-field"><label class="ed2-label" for="clIdCard">身份证号码</label><input type="text" class="sc-input" name="id_card" id="clIdCard" maxlength="18"></div>
+                        <div class="ed2-field"><label class="ed2-label" for="clPhone">联系电话</label><input type="text" class="sc-input" name="phone" id="clPhone"></div>
+                        <div class="ed2-field"><label class="ed2-label" for="clSalary">工资标准（元/月）</label><input type="number" step="0.01" min="0" class="sc-input" name="salary_standard" id="clSalary" value="0"></div>
+                        <div class="ed2-field"><label class="ed2-label" for="clRoad">负责路段</label><input type="text" class="sc-input" name="road_section" id="clRoad"></div>
+                        <div class="ed2-field"><label class="ed2-label" for="clLeaderInp">路段负责人</label><input type="text" class="sc-input" name="road_leader" id="clLeaderInp"></div>
+                        <div class="ed2-field" style="grid-column:span 2"><label class="ed2-label" for="clRemark">备注</label><input type="text" class="sc-input" name="remark" id="clRemark"></div>
+                    </div>
+                </div>
+                <footer class="ed2-footer">
+                    <button type="button" class="sc-btn sc-btn--secondary" data-bs-dismiss="modal">取消</button>
+                    <button type="submit" class="sc-btn sc-btn--primary"><i class="bi bi-check-lg"></i> 保存</button>
+                </footer>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- 垃圾桶点位编辑弹窗 -->
+<div class="modal fade" id="binFormModal" tabindex="-1">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="ed2-shell" role="dialog" aria-modal="true">
+            <form id="binForm">
+                <input type="hidden" name="id" id="bnFormId">
+                <header class="ed2-header">
+                    <div>
+                        <h3 class="ed2-title" id="bnFormTitle">新增垃圾桶点位</h3>
+                        <p class="ed2-subtitle">适配 6 列真实点位表，联系电话自动 R12 加密</p>
+                    </div>
+                    <button type="button" class="ed2-close" data-bs-dismiss="modal" aria-label="关闭"><i class="bi bi-x-lg"></i></button>
+                </header>
+                <div class="ed2-body">
+                    <div class="ed2-grid" style="grid-template-columns:repeat(2,minmax(0,1fr))">
+                        <div class="ed2-field"><label class="ed2-label" for="bnGroupInp">居民小组</label><input type="text" class="sc-input" name="village_group" id="bnGroupInp"></div>
+                        <div class="ed2-field"><label class="ed2-label" for="bnManager">清理责任人<span class="sc-field__required">*</span></label><input type="text" class="sc-input" name="manager_name" id="bnManager" required></div>
+                        <div class="ed2-field" style="grid-column:span 2"><label class="ed2-label" for="bnDesc">负责街段垃圾箱及个数</label><input type="text" class="sc-input" name="street_bins_desc" id="bnDesc" placeholder="如：主街东段 6个垃圾箱"></div>
+                        <div class="ed2-field"><label class="ed2-label" for="bnPhone">电话</label><input type="text" class="sc-input" name="phone" id="bnPhone"></div>
+                        <div class="ed2-field"><label class="ed2-label" for="bnRemark">备注</label><input type="text" class="sc-input" name="remark" id="bnRemark"></div>
+                    </div>
+                </div>
+                <footer class="ed2-footer">
+                    <button type="button" class="sc-btn sc-btn--secondary" data-bs-dismiss="modal">取消</button>
+                    <button type="submit" class="sc-btn sc-btn--primary"><i class="bi bi-check-lg"></i> 保存</button>
+                </footer>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- ADR-022 批量导入弹窗（双物理表共用） -->
+<div class="modal fade" id="sanImportModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="sc-modal pw-modal" role="dialog" aria-modal="true">
+            <header class="sc-modal__header">
+                <div>
+                    <h3 class="sc-modal__title" id="sanImpTitle">批量导入</h3>
+                    <p class="pw-modal__sub" id="sanImpSub"></p>
+                </div>
+                <button type="button" class="sc-icon-btn" data-bs-dismiss="modal" aria-label="关闭"><i class="bi bi-x-lg"></i></button>
+            </header>
+            <div class="sc-modal__divider"></div>
+            <div class="sc-modal__body">
+                <div class="pw-radios">
+                    <label class="pw-radio-card">
+                        <input type="radio" name="sanImpMode" value="append" checked>
+                        <span class="pw-radio-card__body"><span class="pw-radio-card__dot"></span><span><span class="pw-radio-card__title">仅新增</span><span class="pw-radio-card__desc">重复记录跳过</span></span></span>
+                    </label>
+                    <label class="pw-radio-card">
+                        <input type="radio" name="sanImpMode" value="overwrite">
+                        <span class="pw-radio-card__body"><span class="pw-radio-card__dot"></span><span><span class="pw-radio-card__title">覆盖更新</span><span class="pw-radio-card__desc">按非空字段覆盖更新</span></span></span>
+                    </label>
+                </div>
+                <input type="file" id="sanImportFile" accept=".xlsx,.xls,.xlsb,.csv,.xlsm" class="d-none">
+                <div class="pw-drop" id="sanImpDrop" role="button" tabindex="0">
+                    <span class="pw-drop__icon"><i class="bi bi-cloud-arrow-up"></i></span>
+                    <span class="pw-drop__title">点击选择文件，或将表格拖拽至此处</span>
+                    <span class="pw-drop__hint">支持 <b>.xlsx / .xls / .xlsb / .csv / .xlsm</b> · 自动跳过顶部标题行</span>
+                </div>
+                <div class="pw-staged d-none" id="sanImpStaged">
+                    <div class="pw-staged__file">
+                        <span class="pw-staged__icon"><i class="bi bi-file-earmark-spreadsheet"></i></span>
+                        <div class="pw-staged__info">
+                            <div class="pw-staged__name" id="sanImpStagedName"></div>
+                            <div class="pw-staged__meta"><span id="sanImpStagedMeta"></span><span class="sc-badge sc-badge--success">格式校验通过</span></div>
+                        </div>
+                    </div>
+                    <div class="pw-staged__ops">
+                        <button type="button" class="sc-btn sc-btn--secondary" id="sanImpReselect">重新选择</button>
+                        <button type="button" class="sc-btn sc-btn--text pw-btn-danger" id="sanImpRemove">移除</button>
+                    </div>
+                </div>
+            </div>
+            <div class="sc-modal__divider"></div>
+            <footer class="sc-modal__footer">
+                <button type="button" class="sc-btn sc-btn--secondary" data-bs-dismiss="modal">取消</button>
+                <button type="button" class="sc-btn sc-btn--primary" id="btnSanImport" disabled>开始导入</button>
+            </footer>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{{ url_for('static', filename='js/pages/sanitation.js') }}"></script>
+{% endblock %}
