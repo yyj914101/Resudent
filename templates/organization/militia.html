@@ -1,0 +1,196 @@
+{% extends "base.html" %}
+
+{% block title %}民兵管理{% endblock %}
+{% block page_title %}{% endblock %}
+
+{% block extra_css %}
+    <link href="{{ url_for('static', filename='css/pages/organization_list.css') }}" rel="stylesheet">
+{% endblock %}
+
+{% block content %}
+{% from 'components/_macros/module_tabs.html' import module_tabs %}
+
+{{ module_tabs('org', 'militia') }}
+
+<header class="sc-page-head">
+    <div class="sc-page-head__title">
+        <h2 class="sc-page-head__name">民兵管理</h2>
+        <p class="sc-page-head__meta" id="militiaHeadMeta">普通民兵独立物理台账 · 共 {{ head_total or 0 }} 人 · 在编 {{ head_current or 0 }} 人（已从组织架构独立剥离）</p>
+    </div>
+    <div class="sc-page-head__actions">
+        <label class="sc-btn sc-btn--secondary" style="position:relative;overflow:hidden;cursor:pointer;" title="直接导入普通民兵花名册 .xlsx">
+            <i class="bi bi-upload"></i> 导入民兵花名册
+            <input type="file" id="militiaFileUpload" accept=".xlsx,.xls,.xlsb,.csv,.xlsm" style="position:absolute;inset:0;opacity:0;cursor:pointer;">
+        </label>
+        <button type="button" class="sc-btn sc-btn--secondary" onclick="clearMilitiaAll()">
+            <i class="bi bi-trash3"></i> 清空民兵
+        </button>
+        <button type="button" class="sc-btn sc-btn--secondary" onclick="exportMilitia()">
+            <i class="bi bi-download"></i> 导出
+        </button>
+        <button type="button" class="sc-btn sc-btn--primary" onclick="openAddMilitia()">
+            <i class="bi bi-plus-circle"></i> 新增民兵
+        </button>
+    </div>
+</header>
+
+<section class="sc-card">
+    <form class="org-toolbar" id="militiaSearchForm" onsubmit="return false;">
+        <input type="text" class="sc-input" name="name" id="militia_search_name" placeholder="搜索姓名 / 职务 / 工作单位" style="width:220px">
+        <select class="sc-select" name="is_current" id="militia_search_status" style="width:130px">
+            <option value="">全部状态</option>
+            <option value="1">在编</option>
+            <option value="0">离编</option>
+        </select>
+        <button type="button" class="sc-btn sc-btn--secondary" onclick="loadMilitia(1)"><i class="bi bi-search"></i> 查询</button>
+    </form>
+
+    <div class="org-schema-tip">
+        <span>当前视图：民兵独立物理台账（scope = militia），与组织架构三委花名册完全隔离；点击任意行查看详情。</span>
+    </div>
+
+    <div class="sc-table-wrap">
+        <table class="sc-table" id="militiaTable">
+            <thead class="sc-table__head">
+                <tr>
+                    <th class="sc-table__th" style="width:64px">序号</th>
+                    <th class="sc-table__th" style="width:96px">姓名</th>
+                    <th class="sc-table__th" style="width:110px">职务</th>
+                    <th class="sc-table__th" style="width:96px">政治面貌</th>
+                    <th class="sc-table__th" style="width:168px">身份证号</th>
+                    <th class="sc-table__th" style="width:128px">联系电话</th>
+                    <th class="sc-table__th" style="width:96px">退役军人</th>
+                    <th class="sc-table__th">工作单位及职务</th>
+                    <th class="sc-table__th" style="width:90px">两委成员</th>
+                    <th class="sc-table__th" style="width:74px">状态</th>
+                    <th class="sc-table__th" style="width:100px">操作</th>
+                </tr>
+            </thead>
+            <tbody id="militiaTbody"></tbody>
+        </table>
+    </div>
+
+    <div class="sc-pagination">
+        <span class="sc-pagination__stat" id="militiaPageStat"></span>
+        <ul class="sc-pagination__pager" id="militiaPagination"></ul>
+    </div>
+</section>
+
+<!-- 新增/编辑民兵弹窗 -->
+<div class="modal fade" id="militiaFormModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered org-modal-dialog">
+        <div class="sc-modal" role="dialog" aria-modal="true">
+            <form id="militiaForm">
+                <input type="hidden" name="id" id="mf_id">
+                <input type="hidden" name="org_type" value="普通民兵">
+                <header class="sc-modal__header">
+                    <h3 class="sc-modal__title" id="militiaModalTitle">新增民兵</h3>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="关闭"></button>
+                </header>
+                <div class="sc-modal__divider"></div>
+                <div class="sc-modal__body">
+                    <div class="org-form-grid">
+                        <div class="sc-field">
+                            <label class="sc-field__label" for="mf_serial_no">序号</label>
+                            <input type="text" class="sc-input" name="serial_no" id="mf_serial_no" placeholder="如 1">
+                        </div>
+                        <div class="sc-field">
+                            <label class="sc-field__label" for="mf_name">姓名<span class="sc-field__required">*</span></label>
+                            <input type="text" class="sc-input" name="name" id="mf_name" required>
+                        </div>
+                        <div class="sc-field">
+                            <label class="sc-field__label" for="mf_position">职务</label>
+                            <input type="text" class="sc-input" name="position" id="mf_position" placeholder="连长 / 排长 / 普通民兵">
+                        </div>
+                        <div class="sc-field">
+                            <label class="sc-field__label" for="mf_politics_status">政治面貌</label>
+                            <input type="text" class="sc-input" name="politics_status" id="mf_politics_status" placeholder="中共党员 / 群众">
+                        </div>
+                        <div class="sc-field">
+                            <label class="sc-field__label" for="mf_id_card">身份证号</label>
+                            <input type="text" class="sc-input" name="id_card" id="mf_id_card" placeholder="18 位身份证号">
+                        </div>
+                        <div class="sc-field">
+                            <label class="sc-field__label" for="mf_phone">联系电话</label>
+                            <input type="text" class="sc-input" name="phone" id="mf_phone" placeholder="手机号">
+                        </div>
+                        <div class="sc-field">
+                            <label class="sc-field__label" for="mf_is_veteran">是否为退役军人</label>
+                            <select class="sc-select" name="is_veteran" id="mf_is_veteran">
+                                <option value="否">否</option>
+                                <option value="是">是</option>
+                            </select>
+                        </div>
+                        <div class="sc-field">
+                            <label class="sc-field__label" for="mf_is_two_committee">是否为“两委”成员</label>
+                            <select class="sc-select" name="is_two_committee" id="mf_is_two_committee">
+                                <option value="否">否</option>
+                                <option value="是">是</option>
+                            </select>
+                        </div>
+                        <div class="sc-field" style="justify-content:flex-end;padding-bottom:6px">
+                            <label style="display:inline-flex;align-items:center;gap:8px;cursor:pointer">
+                                <input type="checkbox" class="sc-checkbox" name="is_current" id="mf_is_current" value="1" checked>
+                                <span class="org-check-label">在编状态（勾选为在编）</span>
+                            </label>
+                        </div>
+                        <div class="sc-field org-form-grid__full">
+                            <label class="sc-field__label" for="mf_work_unit">工作单位及职务</label>
+                            <input type="text" class="sc-input" name="work_unit" id="mf_work_unit" placeholder="如 石垭社区党委副书记">
+                        </div>
+                    </div>
+                </div>
+                <footer class="sc-modal__footer">
+                    <button type="button" class="sc-btn sc-btn--secondary" data-bs-dismiss="modal">取消</button>
+                    <button type="submit" class="sc-btn sc-btn--primary">保存</button>
+                </footer>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- 同套 d2-shell 民兵详情弹窗 -->
+<div class="modal fade" id="militiaDetailModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered org-d2-dialog">
+        <div class="sc-modal org-d2-modal" role="dialog" aria-modal="true">
+            <div class="d2-hero">
+                <div class="d2-hero__l">
+                    <div class="d2-avatar d2-avatar--militia" id="md2Avatar">林</div>
+                    <div class="d2-identity">
+                        <div class="d2-name-row">
+                            <span class="d2-name" id="md2Name">民兵详情</span>
+                            <span class="d2-serial" id="md2Serial" style="display:none">#1</span>
+                            <span class="sc-badge sc-badge--info">普通民兵</span>
+                            <span class="sc-badge sc-badge--muted">独立胶囊台账</span>
+                            <span class="sc-badge sc-badge--success" id="md2StatusBadge">在编</span>
+                        </div>
+                        <div class="d2-sub-row" id="md2SubRow">—</div>
+                    </div>
+                </div>
+                <div class="d2-hero__r">
+                    <button type="button" class="sc-btn sc-btn--secondary" id="md2BtnToggleMask">显示明文</button>
+                    <button type="button" class="sc-btn sc-btn--secondary" id="md2BtnCopySummary">复制摘要</button>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="关闭"></button>
+                </div>
+            </div>
+            <div class="d2-body" id="militiaDetailBody"></div>
+            <footer class="d2-footer">
+                <div class="d2-nav">
+                    <button type="button" class="sc-btn sc-btn--secondary" id="md2BtnPrev">← 上一条</button>
+                    <span class="d2-nav-pos" id="md2NavPos">第 1 / 1 条</span>
+                    <button type="button" class="sc-btn sc-btn--secondary" id="md2BtnNext">下一条 →</button>
+                </div>
+                <div class="d2-actions">
+                    <button type="button" class="sc-btn sc-btn--text is-danger" id="md2BtnDelete">删除记录</button>
+                    <button type="button" class="sc-btn sc-btn--secondary" data-bs-dismiss="modal">关闭</button>
+                    <button type="button" class="sc-btn sc-btn--primary" id="md2BtnEdit"><i class="bi bi-pencil"></i> 编辑此记录</button>
+                </div>
+            </footer>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{{ url_for('static', filename='js/pages/militia_list.js') }}"></script>
+{% endblock %}

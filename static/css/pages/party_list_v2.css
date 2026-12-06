@@ -1,0 +1,333 @@
+/* static/css/pages/party_list_v2.css — 176 党员管理 ADR-022 交互重构样式（1:1 对齐原型） */
+
+.pm-page {
+    --pm-ink: #0A0A0A;
+    --pm-ink-2: #171717;
+    --pm-ink-3: #404040;
+    --pm-ink-5: #525252;
+    --pm-muted: #737373;
+    --pm-surface: #FFFFFF;
+    --pm-side: #FAFAFA;
+    --pm-hover: #F3F3F3;
+    --pm-rail: #F5F5F5;
+    --pm-line-2: rgba(226, 232, 240, 0.55);
+    --pm-line-3: #E5E5E5;
+    --pm-ok: #15803D;
+    --pm-ok-bg: #F0FDF4;
+    --pm-ok-bd: #BBF7D0;
+    --pm-warn: #B45309;
+    --pm-warn-bg: #FDF7EC;
+    --pm-warn-bd: #FDE68A;
+    --pm-danger: #E7000B;
+    --pm-danger-bg: #FDECEC;
+    --pm-danger-bd: #FECACA;
+    --pm-info: #0369A1;
+    --pm-info-bg: #E0F2FE;
+    --pm-info-bd: #BAE6FD;
+}
+
+/* 6 卡联动 KPI */
+.pm-kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 10px;
+    margin-bottom: 14px;
+}
+@media (max-width: 1120px) {
+    .pm-kpi-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 640px) {
+    .pm-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+.pm-kpi-card {
+    background: var(--pm-surface);
+    border: 1px solid var(--pm-line-3);
+    border-radius: 10px;
+    padding: 12px 14px;
+    text-align: left;
+    cursor: pointer;
+    transition: border-color .15s, box-shadow .15s;
+}
+.pm-kpi-card:hover {
+    border-color: #BDBDBD;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.04);
+}
+.pm-kpi-card.is-selected {
+    border-color: var(--pm-ink-2);
+    box-shadow: 0 0 0 1px var(--pm-ink-2);
+}
+.pm-kpi-label {
+    font-size: 11.5px;
+    color: var(--pm-muted);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 4px;
+    margin-bottom: 4px;
+}
+.pm-kpi-val {
+    font-size: 21px;
+    font-weight: 700;
+    color: var(--pm-ink);
+    letter-spacing: -0.02em;
+    line-height: 1.25;
+}
+.pm-kpi-val--warn { color: var(--pm-warn); }
+.pm-kpi-val--danger { color: var(--pm-danger); }
+.pm-kpi-sub {
+    font-size: 11px;
+    color: var(--pm-muted);
+    margin-top: 3px;
+}
+
+/* 支部快筛 + 状态分段轨道 */
+.pm-rail-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 10px;
+}
+.pm-seg-group {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
+    background: var(--pm-rail);
+    border: 1px solid var(--pm-line-3);
+    border-radius: 9px;
+    padding: 3px;
+}
+.pm-seg-btn {
+    border: none;
+    background: transparent;
+    color: var(--pm-ink-5);
+    font-size: 12px;
+    font-weight: 500;
+    padding: 5px 10px;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: all .15s;
+}
+.pm-seg-btn:hover {
+    color: var(--pm-ink);
+    background: rgba(0, 0, 0, 0.04);
+}
+.pm-seg-btn.is-active {
+    background: var(--pm-ink-2);
+    color: #FFFFFF;
+    font-weight: 600;
+}
+
+/* 检索卡片与芯片条 */
+.pm-filter-card {
+    background: var(--pm-surface);
+    border: 1px solid var(--pm-line-3);
+    border-radius: 10px;
+    margin-bottom: 12px;
+    overflow: hidden;
+}
+.pm-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 12px;
+}
+/* 176 工具栏横排豁免（同 rq-toolbar 175 修法）：customSelect 对无内联 width 的
+   <select> 强制 display:block; width:100%，致三枚下拉纵向堆叠占满整行——
+   直接子代选择器放行 flex 收缩，宽度交给模板内联 style 决定。 */
+.pm-toolbar > .sc-input,
+.pm-toolbar > .sc-select,
+.pm-toolbar > .custom-select {
+    flex: 0 0 auto;
+}
+.pm-toolbar > .custom-select {
+    display: inline-block;
+    width: auto !important;
+}
+.pm-toolbar > .btn,
+.pm-toolbar > .sc-btn { flex: 0 0 auto; }
+.pm-input-kw { width: 268px; }
+.pm-toolbar-spacer { flex: 1; }
+.pm-privacy-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    color: var(--pm-ink-5);
+    cursor: pointer;
+    user-select: none;
+    padding: 4px 9px;
+    border-radius: 6px;
+    background: var(--pm-rail);
+    border: 1px solid var(--pm-line-3);
+}
+.pm-privacy-toggle input { accent-color: var(--pm-ink-2); cursor: pointer; }
+
+.pm-active-chips {
+    display: none;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 12px;
+    border-top: 1px solid var(--pm-line-2);
+    background: var(--pm-surface);
+    font-size: 12px;
+}
+.pm-active-chips.is-show { display: flex; }
+.pm-filter-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 2px 8px;
+    border-radius: 99px;
+    background: var(--pm-rail);
+    border: 1px solid var(--pm-line-3);
+    color: var(--pm-ink-2);
+    font-size: 11.5px;
+}
+.pm-filter-chip button {
+    border: none;
+    background: transparent;
+    color: var(--pm-muted);
+    cursor: pointer;
+    font-size: 13px;
+    line-height: 1;
+    padding: 0;
+}
+
+/* 表格行与单元格 */
+.pm-row { cursor: pointer; }
+.pm-row.is-floating { background: #FFFDF7; }
+.pm-row.is-floating:hover { background: #FEF9EC; }
+.pm-cell-name { font-weight: 600; color: var(--pm-ink); }
+.pm-cell-sub { font-size: 11.5px; color: var(--pm-muted); margin-top: 2px; }
+.pm-mono {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 12px;
+}
+.pm-badge-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    align-items: center;
+}
+.pm-actions-cell { white-space: nowrap; }
+.pm-action-btn {
+    border: none;
+    background: transparent;
+    color: var(--pm-ink-5);
+    padding: 3px 6px;
+    border-radius: 6px;
+    font-size: 12.5px;
+    cursor: pointer;
+}
+.pm-action-btn:hover { background: var(--pm-hover); color: var(--pm-ink); }
+.pm-action-btn--danger { color: var(--pm-danger); }
+.pm-action-btn--danger:hover { background: var(--pm-danger-bg); color: var(--pm-danger); }
+
+/* ADR-022 语义徽章 */
+.adr-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 7px;
+    border-radius: 99px;
+    font-size: 11px;
+    font-weight: 500;
+    border: 1px solid var(--pm-line-3);
+    background: var(--pm-rail);
+    color: var(--pm-ink-5);
+    white-space: nowrap;
+}
+.adr-badge--dark { background: var(--pm-ink-2); color: #FFFFFF; border-color: var(--pm-ink-2); }
+.adr-badge--ok { background: var(--pm-ok-bg); color: var(--pm-ok); border-color: var(--pm-ok-bd); }
+.adr-badge--warn { background: var(--pm-warn-bg); color: var(--pm-warn); border-color: var(--pm-warn-bd); }
+.adr-badge--danger { background: var(--pm-danger-bg); color: var(--pm-danger); border-color: var(--pm-danger-bd); }
+.adr-badge--info { background: var(--pm-info-bg); color: var(--pm-info); border-color: var(--pm-info-bd); }
+
+/* 弹窗内部网格与流动党员专区 */
+.pm-modal-tabs {
+    display: inline-flex;
+    gap: 4px;
+    background: var(--pm-rail);
+    border: 1px solid var(--pm-line-3);
+    border-radius: 8px;
+    padding: 3px;
+    margin-bottom: 12px;
+}
+.pm-modal-tab {
+    border: none;
+    background: transparent;
+    color: var(--pm-ink-5);
+    padding: 4px 12px;
+    border-radius: 6px;
+    font-size: 12.5px;
+    font-weight: 500;
+    cursor: pointer;
+}
+.pm-modal-tab.is-active { background: var(--pm-ink-2); color: #FFFFFF; font-weight: 600; }
+
+.pm-detail-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px 14px;
+    background: var(--pm-side);
+    border: 1px solid var(--pm-line-2);
+    border-radius: 8px;
+    padding: 12px;
+}
+.pm-detail-k { font-size: 11px; color: var(--pm-muted); }
+.pm-detail-v { font-size: 13px; color: var(--pm-ink); font-weight: 500; margin-top: 2px; word-break: break-all; }
+
+.pm-form-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px 12px;
+}
+.pm-form-span2 { grid-column: span 2; }
+.pm-form-span3 { grid-column: span 3; }
+
+.pm-mobility-box {
+    margin-top: 12px;
+    padding: 12px;
+    border-radius: 8px;
+    border: 1px solid var(--pm-line-3);
+    background: var(--pm-side);
+    transition: background .15s, border-color .15s;
+}
+.pm-mobility-box.is-highlight {
+    background: var(--pm-warn-bg);
+    border-color: var(--pm-warn-bd);
+}
+.pm-mobility-box__title {
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--pm-warn);
+    margin-bottom: 8px;
+}
+
+.pm-rule-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 10px;
+}
+.pm-drop-zone {
+    border: 1.5px dashed #C7C7C7;
+    border-radius: 10px;
+    background: var(--pm-side);
+    padding: 20px 16px;
+    text-align: center;
+    cursor: pointer;
+    transition: border-color .15s, background .15s;
+}
+.pm-drop-zone:hover,
+.pm-drop-zone.is-dragover {
+    border-color: var(--pm-ink-2);
+    background: var(--pm-rail);
+}
+.pm-drop-zone__title { font-size: 13.5px; font-weight: 600; color: var(--pm-ink); }
+.pm-drop-zone__desc { font-size: 12px; color: var(--pm-muted); margin-top: 4px; }

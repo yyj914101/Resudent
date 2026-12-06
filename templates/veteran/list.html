@@ -1,0 +1,445 @@
+{% extends "base.html" %}
+{% block title %}退役军人服务 - 人员档案管理{% endblock %}
+
+{% block extra_css %}
+    <link href="{{ url_for('static', filename='css/pages/import_modal_v2.css') }}" rel="stylesheet">
+    <link href="{{ url_for('static', filename='css/pages/civil_pages.css') }}" rel="stylesheet">
+{% endblock %}
+
+{# 062 P5 v4.0：标题由页头承担；退役军人服务为独立页（不挂模块胶囊） #}
+{% block page_title %}{% endblock %}
+
+{% block content %}
+<header class="sc-page-head">
+    <div class="sc-page-head__title">
+        <h2 class="sc-page-head__name">退伍军人档案</h2>
+        <p class="sc-page-head__meta">28 列宽表 · 默认展示建档立卡 13 核心列 · 列选择器 + 左右冻结</p>
+    </div>
+</header>
+
+<div class="sc-vet-stat-strip">
+    <div class="sc-vet-stat">
+        <span class="sc-vet-stat__label">建档立卡在册人数</span>
+        <span class="sc-vet-stat__value" id="vtStatCount">0</span>
+        <span class="sc-vet-stat__sub">独立物理表 veteran</span>
+    </div>
+    <div class="sc-vet-stat">
+        <span class="sc-vet-stat__label">中共党员</span>
+        <span class="sc-vet-stat__value" id="vtStatParty">0</span>
+        <span class="sc-vet-stat__sub">按政治面貌实时汇总</span>
+    </div>
+    <div class="sc-vet-stat">
+        <span class="sc-vet-stat__label">跨账联动 · 已享优抚</span>
+        <span class="sc-vet-stat__value" id="vtStatYoushu">0</span>
+        <span class="sc-vet-stat__sub">与【民政·优抚对象】实时核验</span>
+    </div>
+    <div class="sc-vet-stat">
+        <span class="sc-vet-stat__label">编辑无阻断口径</span>
+        <span class="sc-vet-stat__value">仅 2 项必填</span>
+        <span class="sc-vet-stat__sub">身份类别 / 工作情况无损入 ext_data</span>
+    </div>
+</div>
+
+<section class="sc-card">
+    <form class="sc-toolbar" id="searchForm" onsubmit="return false;" style="gap:8px">
+        <div class="sc-field sc-field--top" style="flex:1 1 560px;min-width:0;display:flex;flex-wrap:wrap;gap:8px;align-items:center">
+            <input type="text" class="sc-input" name="q" id="q" placeholder="姓名 / 身份证 / 政治面貌 / 兵种 / 村居" autocomplete="off" style="flex:1 1 155px;min-width:140px">
+            <select class="sc-select" name="identity_category" id="filterIdentity" style="width:116px"><option value="">身份类别</option></select>
+            <select class="sc-select" name="work_status" id="filterWork" style="width:104px"><option value="">工作情况</option></select>
+            <select class="sc-select" name="key_group_category" id="filterKeyGroup" style="width:122px"><option value="">重点群体类别</option></select>
+            <select class="sc-select" name="retire_category" id="vRetireCategory" style="width:104px"><option value="">退役类别</option></select>
+        </div>
+        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-left:auto">
+            <button type="button" class="sc-btn sc-btn--secondary" onclick="showImport()"><i class="bi bi-upload"></i> 导入</button>
+            <a class="sc-btn sc-btn--secondary" href="{{ url_for('veteran.api_template') }}"><i class="bi bi-download"></i> 下载模板</a>
+            <a class="sc-btn sc-btn--secondary" id="exportBtn" href="{{ url_for('veteran.api_export') }}"><i class="bi bi-file-earmark-excel"></i> 导出</a>
+            <button type="button" class="sc-btn sc-btn--secondary" id="btnVeteranClear" onclick="clearVeteranAll()" style="color:var(--c-danger)"><i class="bi bi-trash3"></i> 清空重导</button>
+            <button type="button" class="sc-btn sc-btn--primary" onclick="showAdd()" id="btnAdd"><i class="bi bi-plus"></i> 新增</button>
+        </div>
+    </form>
+
+    <div class="sc-table-toolbar">
+        <span class="sc-col-count" id="veteranColCount">已选 15 / 共 28 列 · 横向滚动查看全部</span>
+        <span id="veteranColHost" style="margin-left:auto"></span>
+    </div>
+
+    <div class="sc-table-wrap sc-veteran-freeze-wrap">
+        <table class="sc-table sc-table--dense sc-veteran-freeze-table" id="dataTable" style="min-width:1680px">
+            <thead class="sc-table__head">
+                <tr>
+                    <th class="sc-table__th vt-fl-0" style="width:54px">序号</th>
+                    <th class="sc-table__th vt-fl-1" style="width:92px">姓名</th>
+                    <th class="sc-table__th vt-fl-2" style="width:162px">身份证号码</th>
+                    <th class="sc-table__th" style="width:56px">性别</th>
+                    <th class="sc-table__th" style="width:68px">民族</th>
+                    <th class="sc-table__th" style="width:105px">出生日期</th>
+                    <th class="sc-table__th" style="width:95px">政治面貌</th>
+                    <th class="sc-table__th" style="width:120px">联系方式</th>
+                    <th class="sc-table__th" style="width:105px">工作情况</th>
+                    <th class="sc-table__th" style="width:130px">身份类别</th>
+                    <th class="sc-table__th" style="width:160px">户口所在地</th>
+                    <th class="sc-table__th" style="width:90px">所在组</th>
+                    <th class="sc-table__th" style="width:190px">家庭详细地址</th>
+                    <th class="sc-table__th" style="width:88px">文化程度</th>
+                    <th class="sc-table__th" style="width:90px">亲属姓名</th>
+                    <th class="sc-table__th" style="width:120px">亲属联系方式</th>
+                    <th class="sc-table__th" style="width:95px">入伍年月</th>
+                    <th class="sc-table__th" style="width:95px">退役年月</th>
+                    <th class="sc-table__th" style="width:80px">服役年限</th>
+                    <th class="sc-table__th" style="width:140px">原服役部队</th>
+                    <th class="sc-table__th" style="width:100px">原服役兵种</th>
+                    <th class="sc-table__th" style="width:110px">职务/军衔</th>
+                    <th class="sc-table__th" style="width:130px">退伍证件编号</th>
+                    <th class="sc-table__th" style="width:95px">户籍性质</th>
+                    <th class="sc-table__th" style="width:95px">安置情况</th>
+                    <th class="sc-table__th" style="width:105px">退役类别</th>
+                    <th class="sc-table__th" style="width:115px">重点群体类别</th>
+                    <th class="sc-table__th" style="width:130px">备注</th>
+                    <th class="sc-table__th sc-table__th--center" style="width:88px">跨账身份</th>
+                    <th class="sc-table__th" style="width:64px">操作</th>
+                </tr>
+            </thead>
+            <tbody id="tableBody"></tbody>
+        </table>
+    </div>
+
+    <div class="sc-pagination">
+        <span class="sc-pagination__stat" id="pageStat"></span>
+        <ul class="sc-pagination__pager" id="pagination"></ul>
+    </div>
+</section>
+
+{# 183：退役军人服务就近挂载 Word 政策申报材料专区（module_key=veteran，原地抽屉查阅，不跳报表审批） #}
+<section class="sc-card" style="margin-top:16px" aria-label="退役军人政策申报材料Word专区">
+    <div style="display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-bottom:1px solid var(--c-line-2)">
+        <div>
+            <strong style="font-size:14px;color:var(--c-ink)">政策申报材料与表单（Word 通用引擎）</strong>
+            <span style="font-size:12px;color:var(--c-muted);margin-left:8px">就近归档带病返乡申报材料与优待审批表，原地查阅导出</span>
+        </div>
+        <span class="sc-badge" id="cntVeteranWord">0 份</span>
+    </div>
+    <div id="veteranWordDocsMount"></div>
+</section>
+
+{# 新增/编辑弹窗（166：4 列紧凑无滚动 ed2-shell，仅姓名与身份证号必填，扩展项折叠） #}
+<div class="modal fade" id="formModal" tabindex="-1" data-bs-backdrop="static" data-bs-keyboard="false" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-centered">
+        <div class="ed2-shell" role="dialog" aria-modal="true">
+            <form id="saveForm">
+                <input type="hidden" name="id" id="editId" value="">
+                <header class="ed2-header">
+                    <div>
+                        <h3 class="ed2-title" id="formModalTitle">新增退伍军人</h3>
+                        <p class="ed2-subtitle">仅姓名与身份证号必填；工作情况 / 身份类别 / 出生日期无损入 ext_data</p>
+                    </div>
+                    <button type="button" class="ed2-close" data-bs-dismiss="modal" aria-label="关闭"><i class="bi bi-x-lg"></i></button>
+                </header>
+                <div class="ed2-body">
+                    <div class="ed2-section">
+                        <div class="ed2-section__title">建档立卡核心信息（13 真实字段）</div>
+                        <div class="ed2-grid" style="grid-template-columns:repeat(4,minmax(0,1fr))">
+                            <div class="sc-field" style="position:relative;">
+                                <label class="sc-field__label" for="fName">姓名<span class="sc-field__required">*</span></label>
+                                <input type="text" class="sc-input" name="name" id="fName" required placeholder="输入姓名自动关联居民库" autocomplete="off">
+                                <div id="nameSuggest" class="list-group position-absolute" style="top:100%;left:0;right:0;z-index:999;max-height:200px;overflow-y:auto;display:none;"></div>
+                            </div>
+                            <div class="sc-field">
+                                <label class="sc-field__label" for="fIdCard">身份证号码<span class="sc-field__required">*</span></label>
+                                <input type="text" class="sc-input" name="id_card" id="fIdCard" required maxlength="18" placeholder="18位身份证号">
+                            </div>
+                            <div class="sc-field">
+                                <label class="sc-field__label" for="fGender">性别</label>
+                                <select class="sc-select" name="gender" id="fGender">
+                                    <option value="">自动推导</option>
+                                    <option value="男">男</option>
+                                    <option value="女">女</option>
+                                </select>
+                            </div>
+                            <div class="sc-field">
+                                <label class="sc-field__label" for="fNation">民族</label>
+                                <select class="sc-select" name="nation" id="fNation">
+                                    <option value="汉族" selected>汉族</option>
+                                    <option value="回族">回族</option>
+                                    <option value="苗族">苗族</option>
+                                    <option value="土家族">土家族</option>
+                                    <option value="彝族">彝族</option>
+                                    <option value="藏族">藏族</option>
+                                    <option value="满族">满族</option>
+                                    <option value="少数民族">少数民族</option>
+                                </select>
+                            </div>
+                            <div class="sc-field">
+                                <label class="sc-field__label" for="fBirthDate">出生日期</label>
+                                <input type="text" class="sc-input" name="birth_date" id="fBirthDate" placeholder="YYYY-MM-DD（空则自动推导）">
+                            </div>
+                            <div class="sc-field">
+                                <label class="sc-field__label" for="fPolitics">政治面貌</label>
+                                <select class="sc-select" name="politics_status" id="fPolitics">
+                                    <option value="">请选择</option>
+                                    <option value="群众">群众</option>
+                                    <option value="中共党员">中共党员</option>
+                                    <option value="中共预备党员">中共预备党员</option>
+                                    <option value="共青团员">共青团员</option>
+                                    <option value="其他民主党派">其他民主党派</option>
+                                </select>
+                            </div>
+                            <div class="sc-field">
+                                <label class="sc-field__label" for="fPhone">本人联系方式</label>
+                                <input type="text" class="sc-input" name="phone" id="fPhone" placeholder="支持多号码/固话">
+                            </div>
+                            <div class="sc-field">
+                                <label class="sc-field__label" for="fWorkStatus">工作情况</label>
+                                <input type="text" class="sc-input" name="work_status" id="fWorkStatus" placeholder="如：务农/企业职工/退休">
+                            </div>
+                            <div class="sc-field">
+                                <label class="sc-field__label" for="fIdentityCategory">身份类别</label>
+                                <input type="text" class="sc-input" name="identity_category" id="fIdentityCategory" placeholder="如：自主就业退役士兵">
+                            </div>
+                            <div class="sc-field">
+                                <label class="sc-field__label" for="fRegisteredResidence">户口所在地</label>
+                                <input type="text" class="sc-input" name="registered_residence" id="fRegisteredResidence">
+                            </div>
+                            <div class="sc-field">
+                                <label class="sc-field__label" for="fGrid">所在组</label>
+                                <select class="sc-select" name="grid" id="fGrid">
+                                    <option value="">请选择</option>
+                                </select>
+                            </div>
+                            <div class="sc-field">
+                                <label class="sc-field__label" for="fHomeAddress">家庭详细地址</label>
+                                <input type="text" class="sc-input" name="home_address" id="fHomeAddress">
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="ed2-section">
+                        <div class="ed2-section__title" style="display:flex;justify-content:space-between;align-items:center">
+                            <span>扩展服役与亲属档案（均为选填）</span>
+                            <button type="button" class="sc-btn sc-btn--text" id="btnToggleVetExt" onclick="toggleVetExt()">展开扩展项</button>
+                        </div>
+                        <div class="ed2-grid" id="vetExtGrid" style="display:none;grid-template-columns:repeat(4,minmax(0,1fr))">
+                            <div class="sc-field">
+                                <label class="sc-field__label" for="fEducation">文化程度</label>
+                                <select class="sc-select" name="education" id="fEducation">
+                                    <option value="">请选择</option>
+                                    <option value="文盲">文盲</option>
+                                    <option value="小学">小学</option>
+                                    <option value="初中">初中</option>
+                                    <option value="高中">高中</option>
+                                    <option value="中专">中专</option>
+                                    <option value="大专">大专</option>
+                                    <option value="本科">本科</option>
+                                    <option value="硕士及以上">硕士及以上</option>
+                                </select>
+                            </div>
+                            <div class="sc-field">
+                                <label class="sc-field__label" for="fHouseholdReg">户籍性质</label>
+                                <select class="sc-select" name="household_reg_type" id="fHouseholdReg">
+                                    <option value="">请选择</option>
+                                    <option value="农业户口">农业户口</option>
+                                    <option value="非农业户口">非农业户口</option>
+                                </select>
+                            </div>
+                            <div class="sc-field">
+                                <label class="sc-field__label" for="fRelativeName">主要亲属姓名</label>
+                                <input type="text" class="sc-input" name="relative_name" id="fRelativeName">
+                            </div>
+                            <div class="sc-field">
+                                <label class="sc-field__label" for="fRelativePhone">亲属联系方式</label>
+                                <input type="text" class="sc-input" name="relative_phone" id="fRelativePhone">
+                            </div>
+                            <div class="sc-field">
+                                <label class="sc-field__label" for="fEnlistDate">入伍年月</label>
+                                <input type="month" class="sc-input" name="enlist_date" id="fEnlistDate">
+                            </div>
+                            <div class="sc-field">
+                                <label class="sc-field__label" for="fDischargeDate">退役年月</label>
+                                <input type="month" class="sc-input" name="discharge_date" id="fDischargeDate">
+                            </div>
+                            <div class="sc-field">
+                                <label class="sc-field__label" for="fServiceYears">服役年限</label>
+                                <input type="number" class="sc-input" name="service_years" id="fServiceYears" min="0" readonly>
+                            </div>
+                            <div class="sc-field">
+                                <label class="sc-field__label" for="fDischargeCertNo">退伍证件编号</label>
+                                <input type="text" class="sc-input" name="discharge_cert_no" id="fDischargeCertNo">
+                            </div>
+                            <div class="sc-field">
+                                <label class="sc-field__label" for="fServiceUnit">原服役部队</label>
+                                <select class="sc-select" name="service_unit" id="fServiceUnit"><option value="">请选择</option></select>
+                            </div>
+                            <div class="sc-field">
+                                <label class="sc-field__label" for="fServiceBranch">原服役兵种</label>
+                                <select class="sc-select" name="service_branch" id="fServiceBranch">
+                                    <option value="">请选择</option>
+                                    <option value="陆军">陆军</option>
+                                    <option value="海军">海军</option>
+                                    <option value="空军">空军</option>
+                                    <option value="火箭军">火箭军</option>
+                                    <option value="战略支援部队">战略支援部队</option>
+                                    <option value="联勤保障部队">联勤保障部队</option>
+                                    <option value="武警部队">武警部队</option>
+                                    <option value="其他">其他</option>
+                                </select>
+                            </div>
+                            <div class="sc-field">
+                                <label class="sc-field__label" for="fServiceRank">职务/军衔</label>
+                                <select class="sc-select" name="service_rank" id="fServiceRank"><option value="">请选择</option></select>
+                            </div>
+                            <div class="sc-field">
+                                <label class="sc-field__label" for="fPlacement">安置情况</label>
+                                <select class="sc-select" name="placement_status" id="fPlacement">
+                                    <option value="">请选择</option>
+                                    <option value="自主就业">自主就业</option>
+                                    <option value="安排工作">安排工作</option>
+                                    <option value="退休">退休</option>
+                                    <option value="供养">供养</option>
+                                    <option value="其他">其他</option>
+                                </select>
+                            </div>
+                            <div class="sc-field">
+                                <label class="sc-field__label" for="fRetireCategory">退役类别</label>
+                                <select class="sc-select" name="retire_category" id="fRetireCategory"><option value="">请选择</option></select>
+                            </div>
+                            <div class="sc-field">
+                                <label class="sc-field__label" for="fKeyGroup">重点群体类别</label>
+                                <select class="sc-select" name="key_group_category" id="fKeyGroup"><option value="">请选择</option></select>
+                            </div>
+                            <div class="sc-field" style="grid-column:span 2">
+                                <label class="sc-field__label" for="fRemark">备注</label>
+                                <textarea class="sc-textarea" name="remark" id="fRemark" rows="1"></textarea>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <footer class="ed2-footer">
+                    <button type="button" class="sc-btn sc-btn--secondary" data-bs-dismiss="modal">取消</button>
+                    <button type="submit" class="sc-btn sc-btn--primary" id="btnSave"><i class="bi bi-check-lg"></i> 保存</button>
+                </footer>
+            </form>
+        </div>
+    </div>
+</div>
+
+{# 详情弹窗（166：升级统一 d2-shell 只读详情） #}
+<div class="modal fade" id="detailModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="d2-shell" role="dialog" aria-modal="true">
+            <header class="d2-header">
+                <div class="d2-header__main">
+                    <div class="d2-header__row1">
+                        <h2 class="d2-name" id="detailModalTitle">人员档案详情</h2>
+                        <div class="d2-tags" id="vetDetailTags"></div>
+                    </div>
+                    <div class="d2-subtitle" id="vetDetailSubtitle"></div>
+                </div>
+                <div class="d2-kpis" id="vetDetailKpis"></div>
+                <button type="button" class="d2-close" data-bs-dismiss="modal" aria-label="关闭">
+                    <i class="bi bi-x-lg" aria-hidden="true"></i>
+                </button>
+            </header>
+            <div class="d2-risk" id="vetDetailRisk" hidden></div>
+            <div class="d2-body" id="detailModalBody"></div>
+            <footer class="d2-footer">
+                <label class="d2-privacy"><input type="checkbox" id="d2Privacy"><span>隐私脱敏显示（隐藏身份证号中间位）</span></label>
+                <div class="d2-footer__btns" id="vetDetailBtns"></div>
+            </footer>
+        </div>
+    </div>
+</div>
+
+{# 批量导入弹窗（ADR-022 File Drop Zone） #}
+<div class="modal fade" id="importModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="sc-modal pw-modal" role="dialog" aria-modal="true" aria-labelledby="importModalTitle">
+            <header class="sc-modal__header">
+                <div>
+                    <h3 class="sc-modal__title" id="importModalTitle">批量导入退役军人</h3>
+                    <p class="pw-modal__sub">适配《建档立卡花名册》第 2 行表头 13 列，覆盖模式保留已有扩展服役信息</p>
+                </div>
+                <button type="button" class="sc-icon-btn" data-bs-dismiss="modal" aria-label="关闭"><i class="bi bi-x-lg"></i></button>
+            </header>
+            <div class="sc-modal__divider"></div>
+            <div class="sc-modal__body">
+                <div class="pw-tplbar">
+                    <div class="pw-tplbar__info">
+                        <i class="bi bi-file-earmark-text" aria-hidden="true"></i>
+                        <span class="pw-tplbar__name">退役军人名单导入模板</span>
+                    </div>
+                    <a href="{{ url_for('veteran.api_template') }}" class="sc-btn sc-btn--secondary"><i class="bi bi-download"></i> 下载导入模板 (.xlsx)</a>
+                </div>
+                <div>
+                    <p class="pw-mode-label" id="veteranModeLabel">导入模式</p>
+                    <div class="pw-radios" role="radiogroup" aria-labelledby="veteranModeLabel">
+                        <label class="pw-radio-card">
+                            <input type="radio" name="importMode" value="append" checked>
+                            <span class="pw-radio-card__body">
+                                <span class="pw-radio-card__dot" aria-hidden="true"></span>
+                                <span>
+                                    <span class="pw-radio-card__title">仅新增</span>
+                                    <span class="pw-radio-card__desc">重复身份证号自动跳过，仅录入新档案</span>
+                                </span>
+                            </span>
+                        </label>
+                        <label class="pw-radio-card">
+                            <input type="radio" name="importMode" value="overwrite">
+                            <span class="pw-radio-card__body">
+                                <span class="pw-radio-card__dot" aria-hidden="true"></span>
+                                <span>
+                                    <span class="pw-radio-card__title">覆盖更新</span>
+                                    <span class="pw-radio-card__desc">按身份证号非空覆盖，保留原有扩展档案</span>
+                                </span>
+                            </span>
+                        </label>
+                    </div>
+                </div>
+                <div>
+                    <div class="pw-file-head">
+                        <span class="pw-file-head__label" id="veteranImpFileLabel">名单文件<span class="sc-field__required">*</span></span>
+                    </div>
+                    <input type="file" id="importFile" accept=".xlsx,.xls,.xlsb,.csv,.xlsm" class="d-none">
+                    <div class="pw-drop" id="veteranImpDrop" role="button" tabindex="0" aria-labelledby="veteranImpFileLabel">
+                        <span class="pw-drop__icon"><i class="bi bi-cloud-arrow-up" aria-hidden="true"></i></span>
+                        <span class="pw-drop__title">点击选择文件，或将 Excel 文件拖拽至此处投放</span>
+                        <span class="pw-drop__hint">支持 <b>.xlsx / .xls / .xlsb / .csv / .xlsm</b> 工作簿</span>
+                    </div>
+                    <div class="pw-staged d-none" id="veteranImpStaged">
+                        <div class="pw-staged__file">
+                            <span class="pw-staged__icon"><i class="bi bi-file-earmark-spreadsheet" aria-hidden="true"></i></span>
+                            <div class="pw-staged__info">
+                                <div class="pw-staged__name" id="veteranImpStagedName"></div>
+                                <div class="pw-staged__meta"><span id="veteranImpStagedMeta"></span><span class="sc-badge sc-badge--success">格式校验通过</span></div>
+                            </div>
+                        </div>
+                        <div class="pw-staged__ops">
+                            <button type="button" class="sc-btn sc-btn--secondary" id="veteranImpReselect">重新选择</button>
+                            <button type="button" class="sc-btn sc-btn--text pw-btn-danger" id="veteranImpRemove">移除</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="sc-modal__divider"></div>
+            <footer class="sc-modal__footer">
+                <button type="button" class="sc-btn sc-btn--secondary" data-bs-dismiss="modal">取消</button>
+                <button type="button" class="sc-btn sc-btn--primary" id="btnImport" disabled>开始导入</button>
+            </footer>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{{ url_for('static', filename='js/pages/veteran_list.js') }}"></script>
+<script src="{{ url_for('static', filename='js/pages/module_word_docs.js') }}"></script>
+<script>
+if (window.initModuleWordDocs) {
+    window.initModuleWordDocs({
+        containerId: 'veteranWordDocsMount',
+        moduleKey: 'veteran',
+        moduleLabel: '退役军人服务',
+        categories: ['申报指南', '优待审批'],
+        onCount: function (n) { var el = document.getElementById('cntVeteranWord'); if (el) el.textContent = n + ' 份'; }
+    });
+}
+</script>
+{% endblock %}

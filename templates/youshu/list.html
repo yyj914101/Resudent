@@ -1,0 +1,308 @@
+{% extends "base.html" %}
+{% from 'components/_macros/civil_shell.html' import page_head, civil_tabs, col_picker, toolbar_actions %}
+{% block title %}优抚对象 - 村级村务综合管理系统{% endblock %}
+{% block page_title %}优抚对象{% endblock %}
+{% block extra_css %}
+<link href="{{ url_for('static', filename='css/pages/import_modal_v2.css') }}" rel="stylesheet">
+<link href="{{ url_for('static', filename='css/pages/civil_pages.css') }}" rel="stylesheet">
+{% endblock %}
+{% block content %}
+<div class="sc-civil-page">
+{% set civil_subtitle = (village_name ~ ' · ' if village_name else '') ~ '优抚对象 · 因伤病残涉核退役军人优待补贴 · 在册 ' ~ (youshu_count or 0) ~ ' 人' %}
+{% call page_head('优抚对象', civil_subtitle) %}
+    <button type="button" class="sc-btn sc-btn--primary" onclick="openAdd()"><i class="bi bi-plus"></i> 新增优抚对象</button>
+    <a class="sc-btn sc-btn--secondary" href="{{ url_for('youshu.api_template') }}"><i class="bi bi-file-earmark-spreadsheet"></i> 下载模板</a>
+    <button type="button" class="sc-btn sc-btn--secondary" onclick="$('#youshuImportModal').modal('show')"><i class="bi bi-upload"></i> 批量导入</button>
+    <button type="button" class="sc-btn sc-btn--secondary" onclick="exportData()"><i class="bi bi-download"></i> 导出名单</button>
+    <button type="button" class="sc-btn sc-btn--secondary" id="btnYoushuClear" onclick="clearYoushuAll()" style="color:var(--c-danger)"><i class="bi bi-trash3"></i> 清空重导</button>
+{% endcall %}
+{{ civil_tabs('youshu') }}
+
+<div class="sc-vet-stat-strip">
+    <div class="sc-vet-stat">
+        <span class="sc-vet-stat__label">在册优抚人数</span>
+        <span class="sc-vet-stat__value" id="ysStatCount">{{ youshu_count or 0 }}</span>
+        <span class="sc-vet-stat__sub">按身份证号唯一去重</span>
+    </div>
+    <div class="sc-vet-stat">
+        <span class="sc-vet-stat__label">当前筛选申报总额</span>
+        <span class="sc-vet-stat__value" id="ysStatAmt">¥0.00</span>
+        <span class="sc-vet-stat__sub">银行账号 R12 加密存库</span>
+    </div>
+    <div class="sc-vet-stat">
+        <span class="sc-vet-stat__label">跨账联动 · 已建档立卡</span>
+        <span class="sc-vet-stat__value" id="ysStatLinked">0</span>
+        <span class="sc-vet-stat__sub">与【退役军人服务】实时核验</span>
+    </div>
+    <div class="sc-vet-stat">
+        <span class="sc-vet-stat__label">最新应付年月</span>
+        <span class="sc-vet-stat__value" id="ysStatMonth">—</span>
+        <span class="sc-vet-stat__sub">覆盖导入自动保留非空金额</span>
+    </div>
+</div>
+
+<section class="sc-card">
+    <div class="sc-toolbar">
+        <input type="text" class="sc-input" id="searchName" placeholder="姓名 / 服务事项" style="width:150px">
+        <input type="text" class="sc-input" id="searchIdCard" placeholder="身份证号" style="width:165px">
+        <select class="sc-select" id="searchMonth" style="width:128px">
+            <option value="">全部应付年月</option>
+        </select>
+        <select class="sc-select" id="searchType" style="width:165px">
+            <option value="">全部救助类别</option>
+        </select>
+        <select class="sc-select" id="searchSupport" style="width:125px">
+            <option value="">全部保障状态</option>
+            {% for s in support_statuses %}<option>{{ s }}</option>{% endfor %}
+        </select>
+        <select class="sc-select" id="searchDeceased" style="width:105px">
+            <option value="">是否死亡</option>
+            <option>是</option>
+            <option>否</option>
+        </select>
+        <button type="button" class="sc-btn sc-btn--primary" onclick="loadList(1)"><i class="bi bi-search"></i> 查询</button>
+        {{ toolbar_actions() }}
+    </div>
+    {{ col_picker('youshu', '姓名|身份证号|人员类别|服务事项|应付年月|申报金额|发放批次|发放银行|银行账号|联系方式|乡镇|村|跨账身份|是否死亡|保障状态|操作') }}
+    <div class="sc-table-wrap sc-youshu-freeze-wrap">
+        <table class="sc-table sc-youshu-freeze-table" id="youshuTable">
+            <thead class="sc-table__head">
+                <tr>
+                    <th class="sc-table__th ys-fl-0">姓名</th>
+                    <th class="sc-table__th ys-fl-1">身份证号</th>
+                    <th class="sc-table__th">人员类别</th>
+                    <th class="sc-table__th">服务事项</th>
+                    <th class="sc-table__th sc-table__th--center">应付年月</th>
+                    <th class="sc-table__th sc-table__th--center">申报金额（元）</th>
+                    <th class="sc-table__th">发放批次</th>
+                    <th class="sc-table__th">发放银行</th>
+                    <th class="sc-table__th">银行账号</th>
+                    <th class="sc-table__th">联系方式</th>
+                    <th class="sc-table__th">乡镇</th>
+                    <th class="sc-table__th">村</th>
+                    <th class="sc-table__th sc-table__th--center">跨账身份</th>
+                    <th class="sc-table__th sc-table__th--center">是否死亡</th>
+                    <th class="sc-table__th sc-table__th--center">保障状态</th>
+                    <th class="sc-table__th">操作</th>
+                </tr>
+            </thead>
+            <tbody id="youshuBody"></tbody>
+        </table>
+    </div>
+    <div class="sc-pagination">
+        <span class="sc-pagination__stat" id="pageStat"></span>
+        <ul class="sc-pagination__pager" id="pagination"></ul>
+    </div>
+</section>
+
+<!-- 新增/编辑弹窗（166：4 列紧凑无滚动 ed2-shell） -->
+<div class="modal fade" id="youshuFormModal" tabindex="-1">
+    <div class="modal-dialog modal-xl modal-dialog-centered">
+        <div class="ed2-shell" role="dialog" aria-modal="true">
+            <form id="youshuForm">
+                <input type="hidden" name="id" id="yFormId">
+                <header class="ed2-header">
+                    <div>
+                        <h3 class="ed2-title" id="yFormTitle">新增优抚对象</h3>
+                        <p class="ed2-subtitle">完整适配 12 真实花名册字段，银行账号 Fernet 加密存库</p>
+                    </div>
+                    <button type="button" class="ed2-close" data-bs-dismiss="modal" aria-label="关闭"><i class="bi bi-x-lg"></i></button>
+                </header>
+                <div class="ed2-body">
+                    <div class="ed2-section">
+                        <div class="ed2-section__title">基本身份与属地信息</div>
+                        <div class="ed2-grid" style="grid-template-columns:repeat(4,minmax(0,1fr))">
+                            <div class="ed2-field">
+                                <label class="ed2-label" for="yName">姓名<span class="sc-field__required">*</span></label>
+                                <input type="text" class="sc-input" name="name" id="yName" required>
+                            </div>
+                            <div class="ed2-field">
+                                <label class="ed2-label" for="yIdCard">身份证号<span class="sc-field__required">*</span></label>
+                                <input type="text" class="sc-input" name="id_card" id="yIdCard" maxlength="18" required>
+                            </div>
+                            <div class="ed2-field">
+                                <label class="ed2-label" for="yPhone">联系方式</label>
+                                <input type="text" class="sc-input" name="phone" id="yPhone">
+                            </div>
+                            <div class="ed2-field">
+                                <label class="ed2-label" for="yCategory">人员/救助类别<span class="sc-field__required">*</span></label>
+                                <select class="sc-select" name="care_category" id="yCategory" required></select>
+                            </div>
+                            <div class="ed2-field">
+                                <label class="ed2-label" for="yTownship">乡镇</label>
+                                <input type="text" class="sc-input" name="township" id="yTownship">
+                            </div>
+                            <div class="ed2-field">
+                                <label class="ed2-label" for="yVillage">村</label>
+                                <input type="text" class="sc-input" name="village" id="yVillage">
+                            </div>
+                            <div class="ed2-field">
+                                <label class="ed2-label" for="ySupport">保障状态</label>
+                                <select class="sc-select" name="support_status" id="ySupport">
+                                    {% for s in support_statuses %}<option>{{ s }}</option>{% endfor %}
+                                </select>
+                            </div>
+                            <div class="ed2-field">
+                                <label class="ed2-label" for="yDeceased">是否死亡</label>
+                                <select class="sc-select" name="is_deceased" id="yDeceased">
+                                    <option>否</option><option>是</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="ed2-section">
+                        <div class="ed2-section__title">发放与银行账户（ext_data + R12 加密）</div>
+                        <div class="ed2-grid" style="grid-template-columns:repeat(4,minmax(0,1fr))">
+                            <div class="ed2-field" style="grid-column:span 2">
+                                <label class="ed2-label" for="yServiceItem">服务事项</label>
+                                <input type="text" class="sc-input" name="service_item" id="yServiceItem" placeholder="如：优抚对象定期抚恤和生活补助">
+                            </div>
+                            <div class="ed2-field">
+                                <label class="ed2-label" for="yPayMonth">应付年月</label>
+                                <input type="text" class="sc-input" name="pay_month" id="yPayMonth" placeholder="如：2026-10">
+                            </div>
+                            <div class="ed2-field">
+                                <label class="ed2-label" for="yAmount">申报金额（元）</label>
+                                <input type="number" step="0.01" min="0" class="sc-input" name="amount" id="yAmount" value="0">
+                            </div>
+                            <div class="ed2-field">
+                                <label class="ed2-label" for="yPayBatch">发放批次</label>
+                                <input type="text" class="sc-input" name="pay_batch" id="yPayBatch">
+                            </div>
+                            <div class="ed2-field">
+                                <label class="ed2-label" for="yPayBank">发放银行</label>
+                                <input type="text" class="sc-input" name="pay_bank" id="yPayBank">
+                            </div>
+                            <div class="ed2-field" style="grid-column:span 2">
+                                <label class="ed2-label" for="yBankAccount">银行账号（R12 加密）</label>
+                                <input type="text" class="sc-input" name="bank_account" id="yBankAccount" placeholder="留空不修改">
+                            </div>
+                            <div class="ed2-field" style="grid-column:span 4">
+                                <label class="ed2-label" for="yRemark">备注</label>
+                                <input type="text" class="sc-input" name="remark" id="yRemark">
+                            </div>
+                        </div>
+                    </div>
+                    <p class="sc-field__hint" id="yFormMsg" style="margin-top:4px"></p>
+                </div>
+                <footer class="ed2-footer">
+                    <button type="button" class="sc-btn sc-btn--secondary" data-bs-dismiss="modal">取消</button>
+                    <button type="submit" class="sc-btn sc-btn--primary"><i class="bi bi-check-lg"></i> 保存</button>
+                </footer>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- ADR-022 批量导入弹窗 -->
+<div class="modal fade" id="youshuImportModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="sc-modal pw-modal" role="dialog" aria-modal="true" aria-labelledby="ysImpTitle">
+            <header class="sc-modal__header">
+                <div>
+                    <h3 class="sc-modal__title" id="ysImpTitle">批量导入优抚对象</h3>
+                    <p class="pw-modal__sub">适配《优抚对象花名册》12 列真实表头，银行账号自动加密</p>
+                </div>
+                <button type="button" class="sc-icon-btn" data-bs-dismiss="modal" aria-label="关闭"><i class="bi bi-x-lg"></i></button>
+            </header>
+            <div class="sc-modal__divider"></div>
+            <div class="sc-modal__body">
+                <div class="pw-tplbar">
+                    <div class="pw-tplbar__info">
+                        <i class="bi bi-file-earmark-text" aria-hidden="true"></i>
+                        <span class="pw-tplbar__name">优抚对象 12 列导入模板</span>
+                    </div>
+                    <a href="{{ url_for('youshu.api_template') }}" class="sc-btn sc-btn--secondary"><i class="bi bi-download"></i> 下载模板 (.xlsx)</a>
+                </div>
+                <div>
+                    <p class="pw-mode-label" id="ysModeLabel">导入模式</p>
+                    <div class="pw-radios" role="radiogroup" aria-labelledby="ysModeLabel">
+                        <label class="pw-radio-card">
+                            <input type="radio" name="ysImportMode" value="append" checked>
+                            <span class="pw-radio-card__body">
+                                <span class="pw-radio-card__dot" aria-hidden="true"></span>
+                                <span>
+                                    <span class="pw-radio-card__title">仅新增</span>
+                                    <span class="pw-radio-card__desc">重复身份证号跳过</span>
+                                </span>
+                            </span>
+                        </label>
+                        <label class="pw-radio-card">
+                            <input type="radio" name="ysImportMode" value="overwrite">
+                            <span class="pw-radio-card__body">
+                                <span class="pw-radio-card__dot" aria-hidden="true"></span>
+                                <span>
+                                    <span class="pw-radio-card__title">覆盖更新</span>
+                                    <span class="pw-radio-card__desc">按身份证号非空覆盖并保留原备注</span>
+                                </span>
+                            </span>
+                        </label>
+                    </div>
+                </div>
+                <div>
+                    <div class="pw-file-head">
+                        <span class="pw-file-head__label" id="ysImpFileLabel">花名册文件<span class="sc-field__required">*</span></span>
+                    </div>
+                    <input type="file" id="youshuImportFile" accept=".xlsx,.xls,.xlsb,.csv,.xlsm" class="d-none">
+                    <div class="pw-drop" id="ysImpDrop" role="button" tabindex="0" aria-labelledby="ysImpFileLabel">
+                        <span class="pw-drop__icon"><i class="bi bi-cloud-arrow-up" aria-hidden="true"></i></span>
+                        <span class="pw-drop__title">点击选择文件，或将表格拖拽至此处</span>
+                        <span class="pw-drop__hint">支持 <b>.xlsx / .xls / .xlsb / .csv / .xlsm</b></span>
+                    </div>
+                    <div class="pw-staged d-none" id="ysImpStaged">
+                        <div class="pw-staged__file">
+                            <span class="pw-staged__icon"><i class="bi bi-file-earmark-spreadsheet" aria-hidden="true"></i></span>
+                            <div class="pw-staged__info">
+                                <div class="pw-staged__name" id="ysImpStagedName"></div>
+                                <div class="pw-staged__meta"><span id="ysImpStagedMeta"></span><span class="sc-badge sc-badge--success">格式校验通过</span></div>
+                            </div>
+                        </div>
+                        <div class="pw-staged__ops">
+                            <button type="button" class="sc-btn sc-btn--secondary" id="ysImpReselect">重新选择</button>
+                            <button type="button" class="sc-btn sc-btn--text pw-btn-danger" id="ysImpRemove">移除</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="sc-modal__divider"></div>
+            <footer class="sc-modal__footer">
+                <button type="button" class="sc-btn sc-btn--secondary" data-bs-dismiss="modal">取消</button>
+                <button type="button" class="sc-btn sc-btn--primary" id="btnYoushuImport" disabled>开始导入</button>
+            </footer>
+        </div>
+    </div>
+</div>
+</div>
+
+<!-- 优抚对象详情弹窗（d2-shell 统一只读视图） -->
+<div class="modal fade" id="youshuDetailModal" tabindex="-1">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="d2-shell" role="dialog" aria-modal="true">
+            <header class="d2-header">
+                <div class="d2-header__main">
+                    <div class="d2-header__row1">
+                        <h2 class="d2-name" id="youshuDetailName">优抚对象详情</h2>
+                        <div class="d2-tags" id="youshuDetailTags"></div>
+                    </div>
+                    <div class="d2-subtitle" id="youshuDetailSubtitle"></div>
+                </div>
+                <div class="d2-kpis" id="youshuDetailKpis"></div>
+                <button type="button" class="d2-close" data-bs-dismiss="modal" aria-label="关闭">
+                    <i class="bi bi-x-lg" aria-hidden="true"></i>
+                </button>
+            </header>
+            <div class="d2-risk" id="youshuDetailRisk" hidden></div>
+            <div class="d2-body" id="youshuDetailBody"></div>
+            <footer class="d2-footer">
+                <label class="d2-privacy"><input type="checkbox" id="d2Privacy"><span>隐私脱敏显示（隐藏身份证号中间位）</span></label>
+                <div class="d2-footer__btns" id="youshuDetailBtns"></div>
+            </footer>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{{ url_for('static', filename='js/civil_pages.js') }}"></script>
+<script src="{{ url_for('static', filename='js/pages/youshu_list.js') }}"></script>
+{% endblock %}

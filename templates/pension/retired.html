@@ -1,0 +1,314 @@
+{% extends "base.html" %}
+{% from 'components/_macros/module_tabs.html' import module_tabs %}
+
+{% block extra_css %}
+<link href="{{ url_for('static', filename='css/pages/workflow_shared.css') }}" rel="stylesheet">
+<link href="{{ url_for('static', filename='css/pages/retired_persons.css') }}" rel="stylesheet">
+{% endblock %}
+
+{% block title %}退休人员{% endblock %}
+{% block page_title %}退休人员{% endblock %}
+
+{% block content %}
+<div class="sc-workflow-page rp-page" id="retiredPage">
+  {{ module_tabs('social', 'retired') }}
+
+  <header class="sc-page-head">
+    <div class="sc-page-head__title">
+      <h2 class="sc-page-head__name">退休人员</h2>
+      <p class="sc-page-head__meta">独立物理台账 · 统一所在组（1组~4组）· 自动关联居民主档与医保库 · 17位异常身份证容错入库</p>
+    </div>
+    <div class="sc-page-head__actions">
+      <button type="button" class="sc-btn sc-btn--secondary" id="btnRpRelink">
+        <i class="bi bi-arrow-repeat"></i> 同步关联居民/医保库
+      </button>
+      <button type="button" class="sc-btn sc-btn--secondary" id="btnRpImport">
+        <i class="bi bi-upload"></i> 批量导入
+      </button>
+      <button type="button" class="sc-btn sc-btn--secondary" id="btnRpExport">
+        <i class="bi bi-download"></i> 导出（脱敏）
+      </button>
+      <button type="button" class="sc-btn sc-btn--primary" id="btnRpAdd">
+        <i class="bi bi-plus-lg"></i> 新增退休人员
+      </button>
+    </div>
+  </header>
+
+  <!-- 防遗忘只读弱提醒横幅（仅存在未关联记录且居民主档非空时显示，不静默写库） -->
+  <div class="rp-relink-banner is-hidden" id="rpRelinkBanner" role="status">
+    <div class="rp-relink-banner__msg">
+      <i class="bi bi-info-circle"></i>
+      <span id="rpRelinkBannerText">检测到居民主档 / 医保库已有数据，当前存在未关联记录，建议执行一次同步关联。</span>
+    </div>
+    <div class="rp-relink-banner__actions">
+      <button type="button" class="sc-btn sc-btn--primary rp-btn-sm" id="btnRpBannerRelink">立即一键同步关联</button>
+      <button type="button" class="sc-btn sc-btn--ghost rp-btn-sm" id="btnRpBannerDismiss">稍后</button>
+    </div>
+  </div>
+
+  <!-- 4 卡 KPI 指标条 -->
+  <section class="rp-kpi-grid" aria-label="退休人员核心指标">
+    <button type="button" class="rp-kpi-card is-selected" data-kpi="all" id="rpKpiAll">
+      <div class="rp-kpi-label"><span>退休人员在册总数</span><span class="rp-badge">物理表</span></div>
+      <div class="rp-kpi-val" id="rpKpiTotalVal">0 人</div>
+      <div class="rp-kpi-sub">含本社区户籍与非户籍托管人员</div>
+    </button>
+    <button type="button" class="rp-kpi-card" data-kpi="unlinked" id="rpKpiLinked">
+      <div class="rp-kpi-label"><span>已关联居民主档</span><span class="rp-badge rp-badge--ok" id="rpKpiLinkRate">0%</span></div>
+      <div class="rp-kpi-val" id="rpKpiLinkedVal">0 人</div>
+      <div class="rp-kpi-sub" id="rpKpiLinkedSub">未关联 0 人（点击筛选未关联）</div>
+    </button>
+    <button type="button" class="rp-kpi-card" data-kpi="medical" id="rpKpiMedical">
+      <div class="rp-kpi-label"><span>医保实时在保</span><span class="rp-badge">双库核验</span></div>
+      <div class="rp-kpi-val" id="rpKpiMedVal">0 人</div>
+      <div class="rp-kpi-sub">与原表期初标记并排对照</div>
+    </button>
+    <button type="button" class="rp-kpi-card" data-kpi="anomaly" id="rpKpiAnomaly">
+      <div class="rp-kpi-label"><span>待核查异常记录</span><span class="rp-badge rp-badge--danger">人工复核</span></div>
+      <div class="rp-kpi-val rp-kpi-val--danger" id="rpKpiAnomVal">0 条</div>
+      <div class="rp-kpi-sub">含 17 位身份证异常 / 姓名不一致</div>
+    </button>
+  </section>
+
+  <!-- 单位类型分段胶囊 -->
+  <div class="rp-unit-rail-wrap">
+    <div class="rp-seg-group" id="rpUnitRail" role="tablist" aria-label="单位类型快速筛选"></div>
+    <span class="rp-hint-text">提示：单击任意行查看「系统实时关联」与「原表期初标记」对照详情</span>
+  </div>
+
+  <!-- 检索工具栏 -->
+  <form class="sc-toolbar rp-toolbar" id="rpSearchForm">
+    <input class="sc-input rp-search-input" id="rpKeyword" name="keyword" placeholder="搜索姓名 / 身份证号 / 退休性质">
+    <select class="sc-select" id="rpGroup" name="village_group" aria-label="所在组" style="width:140px">
+      <option value="">全部所在组</option>
+    </select>
+    <select class="sc-select" id="rpLinkStatus" name="link_status" aria-label="居民关联状态" style="width:148px">
+      <option value="">全部关联状态</option>
+      <option value="已关联居民">已关联居民</option>
+      <option value="未关联居民">未关联居民</option>
+      <option value="姓名不一致">姓名不一致</option>
+    </select>
+    <select class="sc-select" id="rpVerifyStatus" name="verify_status" aria-label="核查状态" style="width:148px">
+      <option value="">全部核查状态</option>
+      <option value="正常">正常</option>
+      <option value="身份证异常">身份证异常（17位）</option>
+    </select>
+    <button type="submit" class="sc-btn sc-btn--primary">查询</button>
+    <button type="button" class="sc-btn sc-btn--secondary" id="btnRpReset">重置</button>
+    <div class="rp-toolbar-spacer"></div>
+    <div class="rp-batch-bar" id="rpBatchBar">
+      <span>已选 <strong id="rpSelectedCount">0</strong> 条</span>
+      <button type="button" class="sc-btn rp-btn-danger-ghost rp-btn-sm" id="btnRpBatchDelete">批量删除</button>
+    </div>
+  </form>
+
+  <!-- 列表卡片 -->
+  <section class="sc-card">
+    <div class="sc-table-wrap">
+      <table class="sc-table rp-table">
+        <thead class="sc-table__head">
+          <tr>
+            <th style="width:36px"><input type="checkbox" id="rpCheckAll" aria-label="全选"></th>
+            <th style="width:52px">序号</th>
+            <th>姓名</th>
+            <th>性别</th>
+            <th>户籍类型</th>
+            <th>身份证号（R12 脱敏）</th>
+            <th>联系电话</th>
+            <th>单位类型</th>
+            <th>退休性质</th>
+            <th>所在组</th>
+            <th>居民关联</th>
+            <th>医保状态</th>
+            <th>核查状态</th>
+            <th style="width:156px">操作</th>
+          </tr>
+        </thead>
+        <tbody id="rpTableBody"></tbody>
+      </table>
+    </div>
+    <div class="sc-pagination" id="rpPagerBar">
+      <span class="sc-pagination__stat" id="rpPageStat">共 0 条记录</span>
+      <ul class="sc-pagination__pager" id="rpPagination"></ul>
+    </div>
+  </section>
+</div>
+
+<!-- 详情弹窗（紧凑单屏 ~520px） -->
+<div class="rp-modal-backdrop" id="rpDetailModal">
+  <div class="rp-modal" role="dialog" aria-modal="true" aria-labelledby="rpDetailTitle">
+    <header class="rp-modal__header">
+      <div>
+        <h3 class="rp-modal__title" id="rpDetailTitle">退休人员详情</h3>
+        <p class="rp-modal__sub">实时关联状态与原表期初标记独立留存</p>
+      </div>
+      <button type="button" class="rp-close-btn" data-rp-close="rpDetailModal" aria-label="关闭">&times;</button>
+    </header>
+    <div class="rp-modal__body" id="rpDetailBody"></div>
+    <footer class="rp-modal__footer">
+      <span class="rp-hint-text">编辑补齐 17 位身份证为 18 位后，系统将自动重算哈希并清除异常标记</span>
+      <div class="rp-modal__footer-btns">
+        <button type="button" class="sc-btn sc-btn--secondary" data-rp-close="rpDetailModal">关闭</button>
+        <button type="button" class="sc-btn sc-btn--primary" id="btnRpDetailEdit">编辑此记录</button>
+      </div>
+    </footer>
+  </div>
+</div>
+
+<!-- 新增 / 编辑弹窗（紧凑单屏 ~530px，无垂直滚动） -->
+<div class="rp-modal-backdrop" id="rpFormModal">
+  <div class="rp-modal" role="dialog" aria-modal="true" aria-labelledby="rpFormTitle">
+    <header class="rp-modal__header">
+      <div>
+        <h3 class="rp-modal__title" id="rpFormTitle">新增退休人员</h3>
+        <p class="rp-modal__sub">保存时自动规范所在组（1组~4组）并触发单行居民/医保关联</p>
+      </div>
+      <button type="button" class="rp-close-btn" data-rp-close="rpFormModal" aria-label="关闭">&times;</button>
+    </header>
+    <form id="rpSaveForm">
+      <input type="hidden" id="rpEditId" name="id" value="">
+      <div class="rp-modal__body">
+        <div class="rp-form-grid">
+          <div class="rp-form-field">
+            <label class="rp-form-label" for="rpFName">姓名<span class="rp-req">*</span></label>
+            <input class="sc-input" id="rpFName" name="name" required placeholder="请输入姓名">
+          </div>
+          <div class="rp-form-field">
+            <label class="rp-form-label" for="rpFGender">性别</label>
+            <select class="sc-select" id="rpFGender" name="gender">
+              <option value="">自动推导（按18位身份证）</option>
+              <option value="男">男</option>
+              <option value="女">女</option>
+            </select>
+          </div>
+          <div class="rp-form-field">
+            <label class="rp-form-label" for="rpFIdCard">身份证号<span class="rp-req">*</span></label>
+            <input class="sc-input rp-mono" id="rpFIdCard" name="id_card" required placeholder="18位身份证号（17位将标异常）">
+          </div>
+          <div class="rp-form-field">
+            <label class="rp-form-label" for="rpFPhone">联系电话</label>
+            <input class="sc-input rp-mono" id="rpFPhone" name="phone" placeholder="11位手机号或座机">
+          </div>
+          <div class="rp-form-field">
+            <label class="rp-form-label" for="rpFUnitType">单位类型</label>
+            <select class="sc-select" id="rpFUnitType" name="unit_type">
+              <option value="失地农民">失地农民</option>
+              <option value="企业">企业</option>
+              <option value="教育系统">教育系统</option>
+              <option value="机关事业单位">机关事业单位</option>
+              <option value="农业系统">农业系统</option>
+              <option value="农保">农保</option>
+              <option value="个体经营">个体经营</option>
+              <option value="医疗卫生">医疗卫生</option>
+              <option value="其他">其他</option>
+            </select>
+          </div>
+          <div class="rp-form-field">
+            <label class="rp-form-label" for="rpFNature">退休性质（原单位/类别）</label>
+            <input class="sc-input" id="rpFNature" name="retire_nature" placeholder="如：失地、五冶、教师、供销社">
+          </div>
+          <div class="rp-form-field">
+            <label class="rp-form-label" for="rpFGroup">所在组（规范为 1组~4组）</label>
+            <select class="sc-select" id="rpFGroup" name="village_group">
+              <option value="">未填（非本社区户籍）</option>
+            </select>
+          </div>
+          <div class="rp-form-field">
+            <label class="rp-form-label" for="rpFHukouType">户口类型</label>
+            <select class="sc-select" id="rpFHukouType" name="household_type">
+              <option value="">未填</option>
+              <option value="城镇户口">城镇户口</option>
+              <option value="统一居民户口">统一居民户口</option>
+              <option value="农村户口">农村户口</option>
+            </select>
+          </div>
+          <div class="rp-form-field">
+            <label class="rp-form-label" for="rpFHomeAddr">家庭住址</label>
+            <input class="sc-input" id="rpFHomeAddr" name="home_address" placeholder="常住小区或街道门牌">
+          </div>
+          <div class="rp-form-field">
+            <label class="rp-form-label" for="rpFHukouAddr">户籍地址</label>
+            <input class="sc-input" id="rpFHukouAddr" name="hukou_address" placeholder="户口簿登记地址">
+          </div>
+          <div class="rp-form-field rp-form-field--full">
+            <label class="rp-form-label" for="rpFRemark">备注</label>
+            <input class="sc-input" id="rpFRemark" name="remark" placeholder="选填备注信息">
+          </div>
+        </div>
+      </div>
+      <footer class="rp-modal__footer">
+        <span class="rp-hint-text" id="rpFormIdHint">18位身份证保存后状态为「正常」</span>
+        <div class="rp-modal__footer-btns">
+          <button type="button" class="sc-btn sc-btn--secondary" data-rp-close="rpFormModal">取消</button>
+          <button type="submit" class="sc-btn sc-btn--primary">保存记录</button>
+        </div>
+      </footer>
+    </form>
+  </div>
+</div>
+
+<!-- 批量导入弹窗（ADR-022 统一 File Drop Zone） -->
+<div class="rp-modal-backdrop" id="rpImportModal">
+  <div class="rp-modal rp-modal--sm" role="dialog" aria-modal="true" aria-labelledby="rpImportTitle">
+    <header class="rp-modal__header">
+      <div>
+        <h3 class="rp-modal__title" id="rpImportTitle">批量导入退休人员台账</h3>
+        <p class="rp-modal__sub">直接适配《整合表-石垭社区退休人员台账（2023花名册整理）.xlsx》</p>
+      </div>
+      <button type="button" class="rp-close-btn" data-rp-close="rpImportModal" aria-label="关闭">&times;</button>
+    </header>
+    <form id="rpImportForm">
+      <div class="rp-modal__body">
+        <div class="rp-tpl-bar">
+          <span>标准业务导入模板（14 列 · 含单位类型与退休性质）</span>
+          <a class="sc-btn sc-btn--secondary rp-btn-sm" href="/pension/retired/api/template">下载模板</a>
+        </div>
+        <div class="rp-rule-chips">
+          <span class="rp-badge">自动跳过「统计」Sheet</span>
+          <span class="rp-badge">按身份证 Upsert 去重</span>
+          <span class="rp-badge">17 位身份证标异常不中断</span>
+          <span class="rp-badge">所在组规范为 1组~4组</span>
+        </div>
+        <div class="rp-drop-zone" id="rpDropZone" tabindex="0" role="button" aria-label="点击或拖拽上传 .xlsx 文件">
+          <input type="file" id="rpFileInput" name="file" accept=".xlsx,.xls,.xlsb,.csv,.xlsm" style="display:none">
+          <div class="rp-drop-zone__icon"><i class="bi bi-upload"></i></div>
+          <div class="rp-drop-zone__title" id="rpDropTitle">点击选择或拖拽 .xlsx 文件到此处</div>
+          <div class="rp-drop-zone__desc">支持多 Sheet 工作簿，自动定位「退休人员台账」并忽略汇总页</div>
+        </div>
+        <div class="rp-import-result" id="rpImportResult"></div>
+      </div>
+      <footer class="rp-modal__footer">
+        <span class="rp-hint-text">仅支持 .xlsx（旧版 .xls/.et 请线下另存）</span>
+        <div class="rp-modal__footer-btns">
+          <button type="button" class="sc-btn sc-btn--secondary" data-rp-close="rpImportModal">关闭</button>
+          <button type="submit" class="sc-btn sc-btn--primary" id="btnRpDoImport">开始导入</button>
+        </div>
+      </footer>
+    </form>
+  </div>
+</div>
+
+<!-- 删除确认弹窗 -->
+<div class="rp-modal-backdrop" id="rpConfirmModal">
+  <div class="rp-modal rp-modal--sm" role="dialog" aria-modal="true" aria-labelledby="rpConfirmTitle">
+    <header class="rp-modal__header">
+      <h3 class="rp-modal__title" id="rpConfirmTitle">确认删除</h3>
+      <button type="button" class="rp-close-btn" data-rp-close="rpConfirmModal" aria-label="关闭">&times;</button>
+    </header>
+    <div class="rp-modal__body" id="rpConfirmBody"></div>
+    <footer class="rp-modal__footer">
+      <span class="rp-hint-text">删除后仅移除退休台账记录，不影响居民主档</span>
+      <div class="rp-modal__footer-btns">
+        <button type="button" class="sc-btn sc-btn--secondary" data-rp-close="rpConfirmModal">取消</button>
+        <button type="button" class="sc-btn sc-btn--primary rp-btn-danger" id="btnRpConfirmOk">确认删除</button>
+      </div>
+    </footer>
+  </div>
+</div>
+
+<div class="rp-toast-box" id="rpToastBox"></div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{{ url_for('static', filename='js/pages/retired_persons.js') }}"></script>
+{% endblock %}

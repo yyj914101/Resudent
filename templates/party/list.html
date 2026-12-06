@@ -1,0 +1,358 @@
+{% extends "base.html" %}
+{% block extra_css %}
+    <link href="{{ url_for('static', filename='css/pages/party_list.css') }}" rel="stylesheet">
+    <link href="{{ url_for('static', filename='css/pages/party_list_v2.css') }}" rel="stylesheet">
+{% endblock %}
+
+{% block title %}党员管理{% endblock %}
+{% block page_title %}{% endblock %}
+{% block content %}
+{% from 'components/_macros/module_tabs.html' import module_tabs %}
+
+{{ module_tabs('org', 'party') }}
+
+<div class="pm-page">
+    <header class="sc-page-head">
+        <div class="sc-page-head__title">
+            <h2 class="sc-page-head__name">党员管理</h2>
+            <p class="sc-page-head__meta">支持 24 列生产花名册无损导入 · 自动由身份证号派生出生日期与年龄 · 流动党员去向与流入地纳管闭环跟踪</p>
+        </div>
+        <div class="sc-page-head__actions">
+            <button type="button" class="sc-btn sc-btn--secondary" id="btnSyncResidents" title="按党员档案身份证号批量更新居民政治面貌"><i class="bi bi-arrow-repeat"></i> 同步居民政治面貌</button>
+            <button type="button" class="sc-btn sc-btn--secondary" id="btnImportOpen"><i class="bi bi-upload"></i> 批量导入</button>
+            <a class="sc-btn sc-btn--secondary" id="btnExport" href="/party/api/export"><i class="bi bi-download"></i> 导出台账</a>
+            <button type="button" class="sc-btn sc-btn--primary" id="btnAdd"><i class="bi bi-plus-circle"></i> 新增党员</button>
+        </div>
+    </header>
+
+    {# 6 卡联动 KPI 概览 #}
+    <section class="pm-kpi-grid" aria-label="党员核心统计指标">
+        <button type="button" class="pm-kpi-card is-selected" data-kpi="all" id="kpiAll">
+            <div class="pm-kpi-label"><span>在册党员</span><span class="adr-badge">全支部</span></div>
+            <div class="pm-kpi-val" id="summaryTotal">--</div>
+            <div class="pm-kpi-sub" id="summaryFormalSub">正式 -- · 预备 --</div>
+        </button>
+        <button type="button" class="pm-kpi-card" data-kpi="home" id="kpiHome">
+            <div class="pm-kpi-label"><span>在家党员</span><span class="adr-badge adr-badge--ok">常态参会</span></div>
+            <div class="pm-kpi-val" id="summaryHome">--</div>
+            <div class="pm-kpi-sub">点击一键筛选流动状态 = 在家</div>
+        </button>
+        <button type="button" class="pm-kpi-card" data-kpi="floating" id="kpiFloating">
+            <div class="pm-kpi-label"><span>流动党员</span><span class="adr-badge adr-badge--warn">重点跟踪</span></div>
+            <div class="pm-kpi-val pm-kpi-val--warn" id="summaryFloating">--</div>
+            <div class="pm-kpi-sub">高亮展示流入地与流出时间</div>
+        </button>
+        <button type="button" class="pm-kpi-card" data-kpi="unmanaged" id="kpiUnmanaged">
+            <div class="pm-kpi-label"><span>未纳入流入地管理</span><span class="adr-badge adr-badge--danger">待跟进</span></div>
+            <div class="pm-kpi-val pm-kpi-val--danger" id="summaryUnmanaged">--</div>
+            <div class="pm-kpi-sub">流动且「流入地纳管 = 否」</div>
+        </button>
+        <button type="button" class="pm-kpi-card" data-kpi="retired" id="kpiRetired">
+            <div class="pm-kpi-label"><span>退休党员</span><span class="adr-badge">在职状态</span></div>
+            <div class="pm-kpi-val" id="summaryRetired">--</div>
+            <div class="pm-kpi-sub" id="summaryEmployedSub">在职 -- 人</div>
+        </button>
+        <button type="button" class="pm-kpi-card" data-kpi="transferred" id="kpiTransferred">
+            <div class="pm-kpi-label"><span>已转出 / 自动识别</span><span class="adr-badge adr-badge--info">联动核对</span></div>
+            <div class="pm-kpi-val" id="summaryTransferred">--</div>
+            <div class="pm-kpi-sub" id="summaryAutoSub">自动关联 -- 人</div>
+        </button>
+    </section>
+
+    {# 所在支部分段快筛 + 流动/在职快筛 #}
+    <div class="pm-rail-bar">
+        <div class="pm-seg-group" id="branchRail" role="tablist" aria-label="所在支部快筛">
+            <button type="button" class="pm-seg-btn is-active" data-branch="">全部支部</button>
+        </div>
+        <div class="pm-seg-group" id="quickRail" role="tablist" aria-label="流动与在职快筛">
+            <button type="button" class="pm-seg-btn is-active" data-quick="">全部</button>
+            <button type="button" class="pm-seg-btn" data-quick="mob:在家">在家</button>
+            <button type="button" class="pm-seg-btn" data-quick="mob:流动">流动党员</button>
+            <button type="button" class="pm-seg-btn" data-quick="emp:在职">在职</button>
+            <button type="button" class="pm-seg-btn" data-quick="emp:退休">退休</button>
+        </div>
+    </div>
+
+    {# 检索与筛选工具栏（回车 / 点击查询触发，零实时密文检索风暴） #}
+    <section class="pm-filter-card">
+        <form class="pm-toolbar" id="searchForm" autocomplete="off">
+            <input type="text" class="sc-input pm-input-kw" id="searchKeyword" placeholder="姓名 / 身份证号 / 电话 / 流入地（回车查询）">
+            <select class="sc-select" id="sType" aria-label="党员身份" style="width:118px">
+                <option value="">全部身份</option>
+                <option value="正式党员">正式党员</option>
+                <option value="预备党员">预备党员</option>
+            </select>
+            <select class="sc-select" id="sPartyStatus" aria-label="在册状态" style="width:118px">
+                <option value="">全部在册状态</option>
+                <option value="在册">在册</option>
+                <option value="已转出">已转出</option>
+            </select>
+            <select class="sc-select" id="sInflowMgmt" aria-label="流入地党组织管理" style="width:168px">
+                <option value="">流入地党组织管理</option>
+                <option value="是">已纳入（是）</option>
+                <option value="否">未纳入（否）</option>
+            </select>
+            <button type="submit" class="sc-btn sc-btn--secondary" id="btnSearch"><i class="bi bi-search"></i> 查询</button>
+            <button type="button" class="sc-btn sc-btn--secondary" id="btnReset"><i class="bi bi-arrow-counterclockwise"></i> 重置</button>
+            <div class="pm-toolbar-spacer"></div>
+            <label class="pm-privacy-toggle" title="切换身份证号与手机号 R12 脱敏显示">
+                <input type="checkbox" id="pwPrivacySwitch" checked aria-checked="true"> 隐私脱敏
+            </label>
+            <span class="sc-pagination__stat" id="fi">共 0 条</span>
+        </form>
+        <div class="pm-active-chips" id="activeChips"></div>
+    </section>
+
+    {# 9 列紧凑高密度党员表格 #}
+    <section class="sc-card party-list-card">
+        <div class="sc-table-wrap">
+            <table class="sc-table sc-table--dense" id="partyTable">
+                <thead class="sc-table__head">
+                    <tr>
+                        <th class="sc-table__th col-index" style="width:46px">#</th>
+                        <th class="sc-table__th col-name">姓名</th>
+                        <th class="sc-table__th col-gender">性别</th>
+                        <th class="sc-table__th col-age">年龄</th>
+                        <th class="sc-table__th col-id-card">身份证号</th>
+                        <th class="sc-table__th col-phone">联系电话</th>
+                        <th class="sc-table__th col-date">入党时间</th>
+                        <th class="sc-table__th col-confirm">转正时间</th>
+                        <th class="sc-table__th col-party-age">党龄</th>
+                        <th class="sc-table__th col-branch">所在支部</th>
+                        <th class="sc-table__th col-type">党员状态（四维）</th>
+                        <th class="sc-table__th col-flow">流动去向</th>
+                        <th class="sc-table__th col-address">家庭住址</th>
+                        <th class="sc-table__th col-fee">党费情况</th>
+                        <th class="sc-table__th col-remark">备注</th>
+                        <th class="sc-table__th col-action" style="width:148px">操作</th>
+                    </tr>
+                </thead>
+                <tbody id="tb">
+                    <tr><td colspan="16" class="text-center py-4 text-muted">正在加载党员档案...</td></tr>
+                </tbody>
+            </table>
+        </div>
+        <div class="sc-pagination">
+            <span class="sc-pagination__stat" id="pageStat">共 0 条</span>
+            <ul class="sc-pagination__pager" id="pg"></ul>
+        </div>
+    </section>
+</div>
+
+{# 详情弹窗（3 页签：基础党籍 / 流动党员 4 要素 / 党费备注与转接） #}
+<div class="modal fade" id="dtModal" tabindex="-1" aria-labelledby="dtTitle" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content sc-modal">
+            <div class="modal-header sc-modal__header">
+                <div>
+                    <h5 class="modal-title sc-modal__title" id="dtTitle">党员档案详情</h5>
+                    <div class="pm-cell-sub" id="dtSub">基础信息、流动去向与党务记录</div>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="关闭"></button>
+            </div>
+            <div class="modal-body sc-modal__body">
+                <div class="pm-modal-tabs" id="dtTabs">
+                    <button type="button" class="pm-modal-tab is-active" data-dtab="base">基础与党籍档案</button>
+                    <button type="button" class="pm-modal-tab" data-dtab="mobility">流动党员管理（4 要素）</button>
+                    <button type="button" class="pm-modal-tab" data-dtab="extra">党费备注与转接</button>
+                </div>
+                <div id="dtContent"></div>
+            </div>
+            <div class="modal-footer sc-modal__footer" style="justify-content:space-between">
+                <span class="pm-cell-sub">身份证号自动校验并派生出生日期与年龄</span>
+                <div style="display:flex;gap:8px">
+                    <button type="button" class="sc-btn sc-btn--secondary" id="btnSwitchEdit">编辑此档案</button>
+                    <button type="button" class="sc-btn sc-btn--primary" data-bs-dismiss="modal">关闭</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+{# 新增 / 编辑弹窗（含流动党员 4 要素动态专区 + 党费情况 + 备注） #}
+<div class="modal fade" id="fmModal" tabindex="-1" aria-labelledby="fmTitle" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content sc-modal sc-modal--lg">
+            <div class="modal-header sc-modal__header">
+                <div>
+                    <h5 class="modal-title sc-modal__title" id="fmTitle">新增党员</h5>
+                    <div class="pm-cell-sub">切换「党员流动状态 = 流动」将高亮流动党员 4 要素录入区</div>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="关闭"></button>
+            </div>
+            <div class="modal-body sc-modal__body">
+                <form id="fm" autocomplete="off">
+                    <input type="hidden" name="id" id="fid">
+                    <div class="pm-form-grid">
+                        <div class="sc-field">
+                            <label class="sc-field__label" for="fmName">姓名 <span class="sc-field__required">*</span></label>
+                            <input type="text" class="sc-input" name="name" id="fmName" required>
+                        </div>
+                        <div class="sc-field">
+                            <label class="sc-field__label" for="fmIdCard">身份证号 <span class="sc-field__required">*</span></label>
+                            <input type="text" class="sc-input pm-mono" name="id_card" id="fmIdCard" required placeholder="18位，自动派生出生日期">
+                        </div>
+                        <div class="sc-field">
+                            <label class="sc-field__label" for="fmPhone">联系电话</label>
+                            <input type="text" class="sc-input pm-mono" name="phone" id="fmPhone">
+                        </div>
+                        <div class="sc-field">
+                            <label class="sc-field__label" for="fmGender">性别</label>
+                            <select class="sc-select" name="gender" id="fmGender">
+                                <option value="">自动派生</option>
+                                <option value="男">男</option>
+                                <option value="女">女</option>
+                            </select>
+                        </div>
+                        <div class="sc-field">
+                            <label class="sc-field__label" for="fmBirth">出生日期</label>
+                            <input type="date" class="sc-input" name="birth_date" id="fmBirth">
+                        </div>
+                        <div class="sc-field">
+                            <label class="sc-field__label" for="fmNation">民族</label>
+                            <input type="text" class="sc-input" name="nation" id="fmNation" value="汉族">
+                        </div>
+                        <div class="sc-field">
+                            <label class="sc-field__label" for="fmEducation">学历</label>
+                            <input type="text" class="sc-input" name="education" id="fmEducation" placeholder="大专/高中/初中">
+                        </div>
+                        <div class="sc-field">
+                            <label class="sc-field__label" for="fmJoinDate">入党时间</label>
+                            <input type="date" class="sc-input" name="join_date" id="fmJoinDate">
+                        </div>
+                        <div class="sc-field">
+                            <label class="sc-field__label" for="fmConfirmDate">转正时间</label>
+                            <input type="date" class="sc-input" name="confirm_date" id="fmConfirmDate">
+                        </div>
+                        <div class="sc-field">
+                            <label class="sc-field__label" for="fmBranch">所在支部</label>
+                            <input type="text" class="sc-input branch-select" name="branch" id="fmBranch" placeholder="如 第一党支部">
+                        </div>
+                        <div class="sc-field">
+                            <label class="sc-field__label" for="fmMemberIdentity">党员身份</label>
+                            <select class="sc-select" name="member_identity" id="fmMemberIdentity">
+                                <option value="正式党员">正式党员</option>
+                                <option value="预备党员">预备党员</option>
+                            </select>
+                        </div>
+                        <div class="sc-field">
+                            <label class="sc-field__label" for="fmMemberMobility">党员流动状态</label>
+                            <select class="sc-select" name="member_mobility" id="fmMemberMobility">
+                                <option value="在家">在家</option>
+                                <option value="流动">流动</option>
+                            </select>
+                        </div>
+                        <div class="sc-field">
+                            <label class="sc-field__label" for="fmEmploymentStatus">党员在职状态</label>
+                            <select class="sc-select" name="employment_status" id="fmEmploymentStatus">
+                                <option value="">未填写</option>
+                                <option value="在职">在职</option>
+                                <option value="退休">退休</option>
+                            </select>
+                        </div>
+                        <div class="sc-field">
+                            <label class="sc-field__label" for="fmPartyStatus">党员在册状态</label>
+                            <select class="sc-select" name="party_status" id="fmPartyStatus">
+                                <option value="在册">在册</option>
+                                <option value="已转出">已转出</option>
+                            </select>
+                        </div>
+                        <div class="sc-field">
+                            <label class="sc-field__label" for="fmAddress">家庭地址</label>
+                            <input type="text" class="sc-input" name="current_address" id="fmAddress">
+                        </div>
+                    </div>
+
+                    {# 流动党员 4 要素 + 党费台账快照专区 #}
+                    <div class="pm-mobility-box" id="mobilityBox">
+                        <div class="pm-mobility-box__title">流动党员去向与纳管信息（物理表扩展字段）</div>
+                        <div class="pm-form-grid">
+                            <div class="sc-field pm-form-span2">
+                                <label class="sc-field__label" for="fmOutflowDest">流入地</label>
+                                <input type="text" class="sc-input" name="outflow_destination" id="fmOutflowDest" placeholder="如 某市某区某街道">
+                            </div>
+                            <div class="sc-field">
+                                <label class="sc-field__label" for="fmMobilityReason">流动原因</label>
+                                <input type="text" class="sc-input" name="mobility_reason" id="fmMobilityReason" placeholder="如 务工 / 经商 / 随迁">
+                            </div>
+                            <div class="sc-field">
+                                <label class="sc-field__label" for="fmOutflowDate">流出时间（兼容「2011年」）</label>
+                                <input type="text" class="sc-input" name="outflow_date" id="fmOutflowDate" placeholder="如 2023年 或 2023-05-01">
+                            </div>
+                            <div class="sc-field">
+                                <label class="sc-field__label" for="fmManagedInflow">是否纳入流入地党组织管理</label>
+                                <select class="sc-select" name="managed_by_inflow_org" id="fmManagedInflow">
+                                    <option value="">未填写</option>
+                                    <option value="是">是</option>
+                                    <option value="否">否</option>
+                                </select>
+                            </div>
+                            <div class="sc-field">
+                                <label class="sc-field__label" for="fmFeeNote">党费缴纳情况</label>
+                                <input type="text" class="sc-input" name="fee_note" id="fmFeeNote" placeholder="如 按期足额缴纳">
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="sc-field" style="margin-top:10px">
+                        <label class="sc-field__label" for="fmRemark">备注</label>
+                        <textarea class="sc-input" name="remark" id="fmRemark" rows="2" style="height:auto;padding:8px 10px" placeholder="可选备注说明"></textarea>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer sc-modal__footer" style="justify-content:space-between">
+                <span class="pm-cell-sub">保存后自动同步更新居民主档「政治面貌」</span>
+                <div style="display:flex;gap:8px">
+                    <button type="button" class="sc-btn sc-btn--secondary" data-bs-dismiss="modal">取消</button>
+                    <button type="button" class="sc-btn sc-btn--primary" id="btnSaveParty">保存档案</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+{# 页内批量导入弹窗（ADR-022 统一 File Drop Zone） #}
+<div class="modal fade" id="impModal" tabindex="-1" aria-labelledby="impModalTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content sc-modal pw-modal">
+            <div class="modal-header sc-modal__header">
+                <div>
+                    <h5 class="modal-title sc-modal__title" id="impModalTitle">批量导入党员台账（24 列生产表头直导）</h5>
+                    <div class="pm-cell-sub">支持多 Sheet 同构花名册自动合并，保留当前查询上下文</div>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="关闭"></button>
+            </div>
+            <div class="modal-body sc-modal__body">
+                <div class="pm-rule-chips">
+                    <span class="adr-badge">无出生日期自动从身份证派生</span>
+                    <span class="adr-badge">4 独立状态列优先 + 人员类别兜底</span>
+                    <span class="adr-badge">流出时间兼容「2011年」格式</span>
+                    <span class="adr-badge">流动 4 要素 + 党费 + 备注全落库</span>
+                </div>
+                <div class="pm-drop-zone pw-drop" id="impDrop" tabindex="0" role="button" aria-label="点击或拖拽上传党员台账文件">
+                    <input type="file" id="impFile" accept=".xlsx,.xls,.xlsb,.csv,.xlsm" style="display:none">
+                    <div class="pm-drop-zone__title" id="impDropTitle">点击选择或拖拽党员花名册 Excel 文件到此处</div>
+                    <div class="pm-drop-zone__desc">支持 .xlsx / .xls / .csv；按身份证号 SHA-256 去重</div>
+                </div>
+                <div id="impStaged" class="d-none" style="margin-top:8px;font-size:12px;color:var(--pm-ok)"></div>
+                <div style="display:flex;gap:16px;margin-top:12px;font-size:12.5px">
+                    <label class="pw-radio-card"><input type="radio" name="impMode" id="impMode" value="append" checked> 仅新增（跳过已有）</label>
+                    <label class="pw-radio-card"><input type="radio" name="impMode" value="overwrite"> 覆盖更新（补齐流动 4 要素）</label>
+                </div>
+                <div id="impRes" class="small" style="margin-top:10px"></div>
+            </div>
+            <div class="modal-footer sc-modal__footer" style="justify-content:space-between">
+                <a class="sc-btn sc-btn--secondary pw-tplbar" href="/party/api/template">下载标准导入模板</a>
+                <div style="display:flex;gap:8px">
+                    <button type="button" class="sc-btn sc-btn--secondary" data-bs-dismiss="modal">关闭</button>
+                    <button type="button" class="sc-btn sc-btn--primary" id="impSubmit" disabled>开始导入</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{{ url_for('static', filename='js/pages/party_list.js') }}"></script>
+{% endblock %}

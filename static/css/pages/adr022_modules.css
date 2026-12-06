@@ -1,0 +1,326 @@
+/* adr022_modules.css — ADR-022 应急管理 / 安全工作 / 综治 Word 工作台共享样式（Patch 170）
+ * 严格遵循纯中性灰设计语言（主色 #171717，表面 #FFFFFF，轨道 #F5F5F5，边框 #E5E5E5），零历史蓝。
+ */
+
+/* ── 4 卡 KPI 指标条 ── */
+.adr-kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px;
+    margin-bottom: 14px;
+}
+@media (max-width: 992px) {
+    .adr-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 576px) {
+    .adr-kpi-grid { grid-template-columns: 1fr; }
+}
+.adr-kpi-card {
+    background: var(--c-surface, #FFFFFF);
+    border: 1px solid var(--c-border, #E5E5E5);
+    border-radius: 10px;
+    padding: 13px 16px;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, .04);
+}
+.adr-kpi-label {
+    font-size: 12px;
+    color: var(--c-muted, #737373);
+    margin-bottom: 4px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+}
+.adr-kpi-val {
+    font-size: 22px;
+    font-weight: 700;
+    color: var(--c-ink, #171717);
+    letter-spacing: -0.02em;
+    line-height: 1.3;
+}
+.adr-kpi-val--compact {
+    font-size: 16px;
+    padding-top: 4px;
+}
+.adr-kpi-val--warn {
+    color: #B45309;
+}
+.adr-kpi-sub {
+    font-size: 11.5px;
+    color: var(--c-muted, #737373);
+    margin-top: 3px;
+}
+
+/* ── 药丸徽章（中性灰 + 语义色） ── */
+.adr-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 8px;
+    border-radius: 99px;
+    font-size: 11.5px;
+    font-weight: 500;
+    border: 1px solid var(--c-border, #E5E5E5);
+    background: var(--c-active, #F5F5F5);
+    color: var(--c-sub, #525252);
+    white-space: nowrap;
+}
+.adr-badge--ok {
+    background: #F0FDF4;
+    color: #15803D;
+    border-color: #BBF7D0;
+}
+.adr-badge--warn {
+    background: #FFFBEB;
+    color: #B45309;
+    border-color: #FDE68A;
+}
+.adr-badge--danger {
+    background: #FEF2F2;
+    color: #B91C1C;
+    border-color: #FECACA;
+}
+.adr-badge--dark {
+    background: #171717;
+    color: #FFFFFF;
+    border-color: #171717;
+}
+
+/* ── 原型分段轨道（浅灰底 + 白色浮起激活态 + 药丸计数） ── */
+.adr-seg-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-bottom: 12px;
+}
+.adr-seg-group {
+    display: inline-flex;
+    flex-wrap: wrap;
+    background: var(--c-active, #F5F5F5);
+    border: 1px solid var(--c-border, #E5E5E5);
+    padding: 3px;
+    border-radius: 8px;
+    gap: 3px;
+}
+.adr-seg-btn {
+    border: none;
+    background: transparent;
+    color: var(--c-sub, #525252);
+    padding: 6px 12px;
+    border-radius: 6px;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    transition: background .15s ease, color .15s ease, box-shadow .15s ease;
+}
+.adr-seg-btn:hover {
+    color: var(--c-ink, #171717);
+}
+.adr-seg-btn.is-active {
+    background: var(--c-surface, #FFFFFF);
+    color: var(--c-ink, #171717);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, .06);
+}
+.adr-seg-count {
+    font-size: 11px;
+    padding: 0 6px;
+    min-width: 18px;
+    text-align: center;
+    border-radius: 99px;
+    background: #E5E5E5;
+    color: #525252;
+    line-height: 1.5;
+}
+.adr-seg-btn.is-active .adr-seg-count {
+    background: #171717;
+    color: #FFFFFF;
+}
+
+/* ── 独立 Word 表单卡片网格 ── */
+.adr-word-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: 12px;
+    padding: 14px;
+}
+.adr-word-card {
+    border: 1px solid var(--c-border, #E5E5E5);
+    border-radius: 8px;
+    padding: 13px 14px;
+    background: var(--c-surface, #FFFFFF);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    transition: border-color .15s ease, box-shadow .15s ease;
+}
+.adr-word-card:hover {
+    border-color: #A3A3A3;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, .05);
+}
+.adr-word-card__head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 8px;
+}
+.adr-word-card__title {
+    font-weight: 600;
+    font-size: 13.5px;
+    color: var(--c-ink, #171717);
+    word-break: break-word;
+    display: flex;
+    align-items: flex-start;
+    gap: 7px;
+}
+.adr-word-card__icon {
+    width: 24px;
+    height: 24px;
+    border-radius: 6px;
+    background: var(--c-active, #F5F5F5);
+    border: 1px solid var(--c-border, #E5E5E5);
+    color: var(--c-ink, #171717);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    font-size: 12px;
+}
+.adr-word-card__meta {
+    font-size: 12px;
+    color: var(--c-muted, #737373);
+}
+.adr-word-card__ops {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: auto;
+    padding-top: 4px;
+}
+.adr-word-empty {
+    grid-column: 1 / -1;
+    text-align: center;
+    padding: 32px 16px;
+    color: var(--c-muted, #737373);
+    font-size: 13px;
+}
+
+/* ── 安全工作卡片网格（V2 软表 / 归档文件 / 目录同屏卡片化） ── */
+.adr-node-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(255px, 1fr));
+    gap: 10px;
+    padding: 6px 2px 10px;
+}
+.adr-node-card {
+    border: 1px solid var(--c-border, #E5E5E5);
+    border-radius: 8px;
+    padding: 12px 13px;
+    background: var(--c-surface, #FFFFFF);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    transition: border-color .15s ease, box-shadow .15s ease;
+}
+.adr-node-card:hover {
+    border-color: #A3A3A3;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, .05);
+}
+.adr-node-card__top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 8px;
+}
+.adr-node-card__title {
+    font-weight: 600;
+    font-size: 13.5px;
+    color: var(--c-ink, #171717);
+    word-break: break-word;
+    cursor: pointer;
+    text-decoration: none;
+}
+.adr-node-card__title:hover {
+    text-decoration: underline;
+    color: var(--c-ink, #171717);
+}
+.adr-node-card__meta {
+    font-size: 12px;
+    color: var(--c-muted, #737373);
+}
+.adr-node-card__ops {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    margin-top: auto;
+    padding-top: 4px;
+}
+
+/* ── 应急管理 Tab 4：综合安全检查页内闭环清单 ── */
+.adr-check-item {
+    border-bottom: 1px solid var(--c-border, #E5E5E5);
+}
+.adr-check-item:last-child {
+    border-bottom: none;
+}
+.adr-check-head {
+    padding: 12px 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+.adr-check-title {
+    font-weight: 600;
+    font-size: 13.5px;
+    color: var(--c-ink, #171717);
+}
+.adr-check-sub {
+    font-size: 12px;
+    color: var(--c-muted, #737373);
+    margin-top: 2px;
+}
+.adr-hazard-box {
+    background: #FAFAFA;
+    border-top: 1px solid var(--c-border, #E5E5E5);
+    padding: 10px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+.adr-hazard-row {
+    background: var(--c-surface, #FFFFFF);
+    border: 1px solid var(--c-border, #E5E5E5);
+    border-radius: 7px;
+    padding: 9px 12px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+.adr-hazard-main {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+}
+.adr-hazard-desc {
+    font-size: 13px;
+    color: var(--c-ink, #171717);
+    font-weight: 500;
+}
+.adr-hazard-meta {
+    font-size: 12px;
+    color: var(--c-muted, #737373);
+}
+.adr-hazard-ops {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+}
