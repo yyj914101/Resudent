@@ -1,0 +1,345 @@
+/* ==========================================================================
+ * word_workbench.css — Patch 183 Word 通用引擎「原地全屏抽屉工作台」公共样式
+ * 对齐 ADR-022 视觉基线与 1:1 交互原型；全站 8 个业务模块共用单真源。
+ * ========================================================================== */
+
+.wb-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 3100;
+  background: rgba(10, 10, 10, 0.42);
+  display: none;
+  align-items: stretch;
+  justify-content: flex-end;
+  overflow: hidden;
+  backdrop-filter: blur(2px);
+}
+.wb-backdrop.is-open {
+  display: flex;
+}
+
+.wb-drawer {
+  width: 100vw;
+  max-width: 100vw;
+  height: 100vh;
+  background: #F4F5F7;
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 20px 50px rgba(10, 10, 10, 0.18);
+  animation: wbSlideIn 0.16s ease-out;
+}
+@keyframes wbSlideIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.wb-header {
+  background: var(--c-surface, #FFFFFF);
+  border-bottom: 1px solid var(--c-line-3, #E5E5E5);
+  padding: 10px 18px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.wb-header__left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.wb-module-tag {
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: var(--c-ink-2, #171717);
+  color: #FFFFFF;
+  white-space: nowrap;
+}
+.wb-title {
+  font-size: 14.5px;
+  font-weight: 700;
+  color: var(--c-ink, #0A0A0A);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 440px;
+}
+.wb-header__right {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+
+.wb-subbar {
+  background: var(--c-side, #FAFAFA);
+  border-bottom: 1px solid var(--c-line-3, #E5E5E5);
+  padding: 7px 18px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  font-size: 12px;
+}
+.wb-subbar__group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.wb-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  border: 1px solid var(--c-line-3, #E5E5E5);
+  background: var(--c-surface, #FFFFFF);
+  color: var(--c-ink-3, #404040);
+}
+.wb-pill--ok {
+  border-color: #BBF7D0;
+  background: #F0FDF4;
+  color: #15803D;
+  font-weight: 500;
+}
+.wb-pill--r12 {
+  border-color: #C7D2FE;
+  background: #EEF2FF;
+  color: #4338CA;
+  font-weight: 500;
+}
+
+.wb-body {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 280px minmax(0, 1fr);
+  overflow: hidden;
+}
+.wb-body.is-doc-mode {
+  grid-template-columns: 1fr;
+}
+
+.wb-side {
+  background: var(--c-surface, #FFFFFF);
+  border-right: 1px solid var(--c-line-3, #E5E5E5);
+  padding: 14px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.wb-side-box {
+  border: 1px solid var(--c-line-3, #E5E5E5);
+  border-radius: 10px;
+  padding: 11px;
+  background: var(--c-side, #FAFAFA);
+}
+.wb-side-box__title {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--c-ink, #0A0A0A);
+  margin: 0 0 8px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.wb-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 8px;
+}
+.wb-res-item {
+  border: 1px solid var(--c-line-3, #E5E5E5);
+  background: var(--c-surface, #FFFFFF);
+  border-radius: 8px;
+  padding: 7px 9px;
+  cursor: pointer;
+  text-align: left;
+  width: 100%;
+  transition: border-color 0.14s, background 0.14s;
+}
+.wb-res-item:hover {
+  border-color: var(--c-ink-2, #171717);
+  background: var(--c-hover, #F3F3F3);
+}
+.wb-res-item__name {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--c-ink, #0A0A0A);
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+}
+.wb-res-item__meta {
+  font-size: 11px;
+  color: var(--c-muted, #737373);
+  margin-top: 2px;
+}
+
+.wb-rec-item {
+  border: 1px solid var(--c-line-3, #E5E5E5);
+  background: var(--c-surface, #FFFFFF);
+  border-radius: 8px;
+  padding: 7px 9px;
+  font-size: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.wb-rec-item__info {
+  min-width: 0;
+  cursor: pointer;
+  flex: 1;
+}
+.wb-rec-item__title {
+  font-weight: 600;
+  color: var(--c-ink, #0A0A0A);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.wb-rec-item__time {
+  font-size: 11px;
+  color: var(--c-muted, #737373);
+}
+
+.wb-canvas-wrap {
+  overflow: auto;
+  padding: 22px 20px 36px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.wb-a4-sheet {
+  flex-shrink: 0;
+  height: auto;
+  background: #FFFFFF;
+  border: 1px solid #DCDCDC;
+  box-shadow: 0 6px 24px rgba(10, 10, 10, 0.08);
+  width: 760px;
+  max-width: 100%;
+  min-height: 820px;
+  padding: 40px 44px;
+  color: #111111;
+  transition: width 0.2s, padding 0.2s;
+}
+.wb-a4-sheet.is-landscape {
+  width: 960px;
+  min-height: 620px;
+}
+.wb-a4-sheet.margin-narrow {
+  padding: 24px 26px;
+}
+.wb-a4-sheet.margin-wide {
+  padding: 54px 60px;
+}
+
+.wb-para {
+  margin: 0 0 8px;
+  padding: 3px 6px;
+  border-radius: 4px;
+  line-height: 1.75;
+  outline: none;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.wb-para[contenteditable="true"]:hover {
+  background: #F8FAFC;
+}
+.wb-para[contenteditable="true"]:focus {
+  background: #EEF2FF;
+  box-shadow: inset 0 0 0 1px #818CF8;
+}
+
+.wb-a4-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  margin: 10px 0 14px;
+  font-size: 13px;
+}
+.wb-a4-table td {
+  border: 1px solid #222222;
+  padding: 6px 7px;
+  vertical-align: middle;
+  word-break: break-word;
+  white-space: pre-wrap;
+  outline: none;
+}
+.wb-a4-table td[contenteditable="true"]:hover {
+  background: #F8FAFC;
+}
+.wb-a4-table td[contenteditable="true"]:focus {
+  background: #EEF2FF;
+  box-shadow: inset 0 0 0 1px #818CF8;
+}
+.wb-cb {
+  display: inline-block;
+  cursor: pointer;
+  padding: 0 2px;
+  border-radius: 3px;
+  user-select: none;
+}
+.wb-cb:hover {
+  background: #E0E7FF;
+  color: #1D4ED8;
+}
+
+/* 卡片列表类型徽标（module_word_docs.js 共用） */
+.wb-kind-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.wb-kind-badge--form {
+  background: #E0E7FF;
+  color: #4F46E5;
+}
+.wb-kind-badge--doc {
+  background: #F3F4F6;
+  color: #404040;
+}
+
+@media (max-width: 900px) {
+  .wb-body {
+    grid-template-columns: 1fr;
+  }
+  .wb-side {
+    border-right: 0;
+    border-bottom: 1px solid var(--c-line-3, #E5E5E5);
+    max-height: 260px;
+  }
+  .wb-a4-sheet {
+    padding: 22px 16px;
+  }
+}
+
+/* Patch 187A: 共用 Word 卡片网格样式（确保残疾/退役等独立页加载 word_workbench.css 即完整生效） */
+.adr-seg-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 12px 16px; border-bottom: 1px solid var(--c-line-2, #E5E7EB); }
+.adr-seg-group { display: inline-flex; flex-wrap: wrap; gap: 6px; }
+.adr-seg-btn { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: 999px; border: 1px solid var(--c-line-3, #E5E5E5); background: #FFFFFF; color: var(--c-ink-3, #404040); font-size: 12.5px; cursor: pointer; }
+.adr-seg-btn.is-active { background: var(--c-ink-2, #171717); border-color: var(--c-ink-2, #171717); color: #FFFFFF; font-weight: 600; }
+.adr-seg-count { font-size: 11px; padding: 1px 6px; border-radius: 999px; background: rgba(0,0,0,0.06); }
+.adr-seg-btn.is-active .adr-seg-count { background: rgba(255,255,255,0.2); color: #FFFFFF; }
+.adr-word-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 12px; padding: 14px 16px; }
+.adr-word-card { border: 1px solid var(--c-line-3, #E5E5E5); border-radius: 10px; background: #FFFFFF; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; transition: border-color .15s, box-shadow .15s; }
+.adr-word-card:hover { border-color: var(--c-ink-3, #525252); box-shadow: 0 4px 14px rgba(10,10,10,0.06); }
+.adr-word-card__head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.adr-word-card__title { display: flex; align-items: center; gap: 8px; font-size: 13.5px; font-weight: 600; color: var(--c-ink, #0A0A0A); min-width: 0; }
+.adr-word-card__icon { width: 28px; height: 28px; border-radius: 7px; background: #EEF2FF; color: #4338CA; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.adr-word-card__meta { font-size: 11.5px; color: var(--c-muted, #737373); }
+.adr-word-card__ops { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 2px; }
+.adr-word-empty { grid-column: 1 / -1; text-align: center; padding: 28px 16px; color: var(--c-muted, #737373); font-size: 13px; }

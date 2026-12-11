@@ -1,0 +1,364 @@
+{% extends "base.html" %}
+{% block title %}应急管理{% endblock %}
+{% block page_title %}{% endblock %}
+{% from 'components/_macros/icon.html' import icon %}
+
+{% block extra_css %}
+<link href="{{ url_for('static', filename='css/pages/import_modal_v2.css') }}" rel="stylesheet">
+<link href="{{ url_for('static', filename='css/pages/adr022_modules.css') }}" rel="stylesheet">
+{% endblock %}
+
+{% block content %}
+<header class="sc-page-head">
+    <div class="sc-page-head__title">
+        <h2 class="sc-page-head__name">应急管理</h2>
+        <p class="sc-page-head__meta">应急分队 / 物资总账 / 值班表三物理台账直管 · 综合安全检查页内闭环 · 独立应急 Word 表单引擎</p>
+    </div>
+    <div class="sc-page-head__actions">
+        <a class="sc-btn sc-btn--secondary" href="{{ url_for('safety.index') }}{% if archive_folder_id %}?node={{ archive_folder_id }}{% endif %}">
+            {{ icon('folder-open', 16) }} 应急工作方案档案
+        </a>
+        <a class="sc-btn sc-btn--primary" href="{{ url_for('safety.checks_page') }}">
+            {{ icon('list-checks', 16) }} 综合安全检查
+        </a>
+    </div>
+</header>
+
+{# ADR-022 4 卡 KPI 指标条（对齐原型：右上类型徽章 + 说明副文） #}
+<section aria-label="应急管理核心指标" class="adr-kpi-grid">
+    <article class="adr-kpi-card">
+        <div class="adr-kpi-label">
+            <span>应急分队在册人数</span>
+            <span class="adr-badge">物理表</span>
+        </div>
+        <div class="adr-kpi-val" id="kpiEmTeam">0 人</div>
+        <div class="adr-kpi-sub">防汛减灾应急分队（10 列）</div>
+    </article>
+    <article class="adr-kpi-card">
+        <div class="adr-kpi-label">
+            <span>应急/消防物资总件数</span>
+            <span class="adr-badge adr-badge--warn" id="kpiEmWarnBadge">0 项需增补</span>
+        </div>
+        <div class="adr-kpi-val" id="kpiEmSupply">0 件</div>
+        <div class="adr-kpi-sub">应急 + 消防 + 防汛三表同构归一</div>
+    </article>
+    <article class="adr-kpi-card">
+        <div class="adr-kpi-label">
+            <span>今日防汛值班</span>
+            <span class="adr-badge adr-badge--ok">自动高亮</span>
+        </div>
+        <div class="adr-kpi-val adr-kpi-val--compact" id="kpiEmDuty">暂未排班</div>
+        <div class="adr-kpi-sub" id="kpiEmDutyPhone">电话按 R12 脱敏</div>
+    </article>
+    <article class="adr-kpi-card">
+        <div class="adr-kpi-label">
+            <span>未闭环安全隐患</span>
+            <span class="adr-badge">检查闭环</span>
+        </div>
+        <div class="adr-kpi-val adr-kpi-val--warn" id="kpiEmHazard">0 条</div>
+        <div class="adr-kpi-sub">待整改 → 待复核 → 已闭环</div>
+    </article>
+</section>
+
+{# ADR-022 5 页签分段轨道（浅灰轨道 + 白色浮起激活态 + 药丸计数） #}
+<div class="adr-seg-bar">
+    <div class="adr-seg-group" id="emTabGroup" role="tablist">
+        <button type="button" class="adr-seg-btn is-active em-tab-btn" data-tab="teams">
+            应急分队花名册 <span class="adr-seg-count" id="cntEmTeams">0</span>
+        </button>
+        <button type="button" class="adr-seg-btn em-tab-btn" data-tab="supplies">
+            应急与消防物资总账 <span class="adr-seg-count" id="cntEmSupplies">0</span>
+        </button>
+        <button type="button" class="adr-seg-btn em-tab-btn" data-tab="duty">
+            防汛/劝导值班表 <span class="adr-seg-count" id="cntEmDuty">0</span>
+        </button>
+        <button type="button" class="adr-seg-btn em-tab-btn" data-tab="checks">
+            综合安全检查闭环 <span class="adr-seg-count" id="cntEmChecks">0</span>
+        </button>
+        <button type="button" class="adr-seg-btn em-tab-btn" data-tab="word">
+            应急 Word 表单 <span class="adr-seg-count" id="cntEmWord">0</span>
+        </button>
+    </div>
+    <span style="font-size:12px;color:var(--c-muted)">注：.et / .doc 请线下另存为 .xlsx / .docx 后导入</span>
+</div>
+
+{# Tab 1：应急分队花名册 #}
+<section class="sc-card em-pane" id="emPane-teams">
+    <div class="sc-toolbar">
+        <input type="text" class="sc-input" id="emTeamQ" placeholder="搜索姓名 / 队内职务 / 救援特长" style="width:230px">
+        <select class="sc-select" id="emTeamSkill" style="width:150px"><option value="">全部救援特长</option></select>
+        <button type="button" class="sc-btn sc-btn--secondary" data-bs-toggle="modal" data-bs-target="#emTeamModal"><i class="bi bi-plus-lg"></i> 新增队员</button>
+        <button type="button" class="sc-btn sc-btn--secondary" data-em-import="teams"><i class="bi bi-upload"></i> 批量导入 (.xlsx)</button>
+        <a class="sc-btn sc-btn--secondary" href="/safety/api/emergency/teams/export"><i class="bi bi-download"></i> 导出（脱敏）</a>
+    </div>
+    <div id="emTeamsTableHost"></div>
+    <div class="sc-pagination" style="justify-content:space-between">
+        <span class="sc-pagination__stat" id="emTeamsStat">共 0 条</span>
+        <span style="font-size:12px;color:var(--c-muted)">联系电话自动按 R12 加密存储与导出脱敏</span>
+    </div>
+</section>
+
+{# Tab 2：应急与消防物资总账 #}
+<section class="sc-card em-pane" id="emPane-supplies" style="display:none">
+    <div class="sc-toolbar">
+        <input type="text" class="sc-input" id="emSupQ" placeholder="搜索物资名称 / 存放地点" style="width:210px">
+        <select class="sc-select" id="emSupCat" style="width:150px">
+            <option value="">全部物资类别</option>
+        </select>
+        <select class="sc-select" id="emSupStatus" style="width:130px">
+            <option value="">全部状态</option>
+            <option value="正常">仅看正常</option>
+            <option value="异常">异常/需增补</option>
+        </select>
+        <button type="button" class="sc-btn sc-btn--secondary" data-bs-toggle="modal" data-bs-target="#emSupplyModal"><i class="bi bi-plus-lg"></i> 新增物资</button>
+        <button type="button" class="sc-btn sc-btn--secondary" data-em-import="supplies"><i class="bi bi-upload"></i> 批量导入三类清单</button>
+        <a class="sc-btn sc-btn--secondary" href="/safety/api/emergency/supplies/export"><i class="bi bi-download"></i> 导出总账</a>
+    </div>
+    <div id="emSuppliesTableHost"></div>
+    <div class="sc-pagination" style="justify-content:space-between">
+        <span class="sc-pagination__stat" id="emSuppliesStat">共 0 条</span>
+        <span style="font-size:12px;color:var(--c-muted)">同构归一应急 / 消防 / 防汛三类物资台账</span>
+    </div>
+</section>
+
+{# Tab 3：防汛/劝导值班表 #}
+<section class="sc-card em-pane" id="emPane-duty" style="display:none">
+    <div class="sc-toolbar">
+        <select class="sc-select" id="emDutyType" style="width:170px">
+            <option value="">全部值班类型</option>
+        </select>
+        <select class="sc-select" id="emDutyYear" style="width:120px">
+            <option value="">全部年度</option>
+        </select>
+        <button type="button" class="sc-btn sc-btn--secondary" data-bs-toggle="modal" data-bs-target="#emDutyModal"><i class="bi bi-plus-lg"></i> 排班登记</button>
+        <button type="button" class="sc-btn sc-btn--secondary" data-em-import="duty"><i class="bi bi-upload"></i> 导入值班表 (.xlsx/.xlsm)</button>
+        <a class="sc-btn sc-btn--secondary" href="/safety/api/emergency/duty/export"><i class="bi bi-download"></i> 导出（脱敏）</a>
+    </div>
+    <div id="emDutyTableHost"></div>
+    <div class="sc-pagination" style="justify-content:space-between">
+        <span class="sc-pagination__stat" id="emDutyStat">共 0 条</span>
+        <span style="font-size:12px;color:var(--c-muted)">支持自动识别 2025 / 2026 双年 Sheet 与今日当班高亮</span>
+    </div>
+</section>
+
+{# Tab 4：页内综合安全检查闭环（原型核心交互）+ 历史名册与归档入口（完整保留 087 / 095 契约） #}
+<section class="em-pane" id="emPane-checks" style="display:none">
+    <div class="sc-card" style="margin-bottom:14px">
+        <div class="sc-toolbar" style="justify-content:space-between">
+            <span style="font-size:12.5px;color:var(--c-sub)">
+                页内直管「检查 — 隐患 — 整改 — 复核」闭环（支持直接上报整改、复核通过或驳回重改）
+            </span>
+            <a class="sc-btn sc-btn--secondary sc-btn--sm" href="{{ url_for('safety.checks_page') }}">
+                {{ icon('list-checks', 14) }} 新增检查 / 完整台账
+            </a>
+        </div>
+        <div id="emChecksList">
+            <div style="padding:24px;text-align:center;color:var(--c-muted);font-size:13px">加载综合安全检查记录中…</div>
+        </div>
+    </div>
+
+    <div class="sc-grid sc-grid--6-6">
+        <section class="sc-card">
+            <header class="sc-card__header d-flex justify-content-between align-items-center">
+                <h3 class="sc-card__title">工作方案（档案归档）</h3>
+                <span class="adr-badge adr-badge--ok">档案树</span>
+            </header>
+            <div class="sc-card__body">
+                <p class="sc-card__subtitle" style="margin-bottom:var(--sp-3)">
+                    应急工作方案在「安全工作」档案树的「应急工作方案」目录下归档与检索，上传/下载/预览与全站档案一致。
+                </p>
+                <a class="sc-btn sc-btn--secondary" href="{{ url_for('safety.index') }}{% if archive_folder_id %}?node={{ archive_folder_id }}{% endif %}">
+                    {{ icon('folder-open', 16) }} 打开安全工作档案
+                </a>
+            </div>
+        </section>
+
+        <section class="sc-card">
+            <header class="sc-card__header d-flex justify-content-between align-items-center">
+                <h3 class="sc-card__title">综合安全检查（闭环台账）</h3>
+                <span class="adr-badge adr-badge--dark" id="emCheckCount">—</span>
+            </header>
+            <div class="sc-card__body">
+                <p class="sc-card__subtitle" style="margin-bottom:var(--sp-3)">
+                    「检查—隐患—整改」结构化记录：检查登记 → 隐患整改 → 复核闭环。
+                    未闭环隐患 <strong id="emOpenHazards">—</strong> 条 · 已闭环 <strong id="emClosedHazards">—</strong> 条。
+                </p>
+                <a class="sc-btn sc-btn--secondary" href="{{ url_for('safety.checks_page') }}">
+                    {{ icon('list-checks', 16) }} 进入检查台账
+                </a>
+            </div>
+        </section>
+
+        {% for card_title, badge_icon, items, keyword in [
+            ('工作队伍（名册）', 'users', roster_team, '队伍'),
+            ('储备物资（名册）', 'database', roster_supply, '物资')] %}
+        <section class="sc-card">
+            <header class="sc-card__header d-flex justify-content-between align-items-center">
+                <h3 class="sc-card__title">{{ card_title }}</h3>
+                <span class="adr-badge">{{ items|length }} 张名册</span>
+            </header>
+            <div class="sc-card__body">
+                {% if items %}
+                <div class="sc-table-wrap">
+                    <table class="sc-table">
+                        <thead><tr><th class="sc-table__th">名册</th><th class="sc-table__th" style="width:80px">记录数</th><th class="sc-table__th" style="width:120px">最近更新</th><th class="sc-table__th" style="width:80px"></th></tr></thead>
+                        <tbody>
+                            {% for t in items %}
+                            <tr><td>{{ t.name }}</td><td>{{ t.records }}</td><td>{{ t.updated or '—' }}</td><td><a class="sc-btn sc-btn--text" href="{{ t.url }}">进入</a></td></tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <p class="sc-card__subtitle">{{ card_title }}历史软表名册尚未建表；可在「软表上传」中模块选「安全工作」、分组填「应急管理」、表名含「{{ keyword }}」字样挂载。</p>
+                {% endif %}
+                <a class="sc-btn sc-btn--secondary" style="margin-top:var(--sp-3)" href="{{ url_for('dynatable.upload_page') }}">{{ icon(badge_icon, 16) }} 新建名册</a>
+            </div>
+        </section>
+        {% endfor %}
+        {% if roster_other %}
+        <section class="sc-card" style="grid-column:1 / -1">
+            <header class="sc-card__header d-flex justify-content-between align-items-center">
+                <h3 class="sc-card__title">其他应急台账（目录挂载）</h3>
+                <span class="adr-badge">{{ roster_other|length }} 张名册</span>
+            </header>
+            <div class="sc-card__body">
+                <div class="sc-table-wrap">
+                    <table class="sc-table">
+                        <thead><tr><th class="sc-table__th">名册</th><th class="sc-table__th" style="width:80px">记录数</th><th class="sc-table__th" style="width:120px">最近更新</th><th class="sc-table__th" style="width:80px"></th></tr></thead>
+                        <tbody>
+                            {% for t in roster_other %}
+                            <tr><td>{{ t.name }}</td><td>{{ t.records }}</td><td>{{ t.updated or '—' }}</td><td><a class="sc-btn sc-btn--text" href="{{ t.url }}">进入</a></td></tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+        {% endif %}
+    </div>
+</section>
+
+{# Tab 5：应急独立 Word 表单 #}
+<section class="sc-card em-pane" id="emPane-word" style="display:none">
+    <div id="emWordDocsMount"></div>
+</section>
+
+{# ── 新增应急队员弹窗 ── #}
+<div class="modal fade" id="emTeamModal" tabindex="-1">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="ed2-shell" role="dialog" aria-modal="true">
+            <form id="emTeamForm">
+                <header class="ed2-header">
+                    <div><h3 class="ed2-title">新增应急分队队员</h3><p class="ed2-subtitle">应急分队花名册（10 列）· 联系电话自动 R12 加密</p></div>
+                    <button type="button" class="ed2-close" data-bs-dismiss="modal" aria-label="关闭"><i class="bi bi-x-lg"></i></button>
+                </header>
+                <div class="ed2-body">
+                    <div class="ed2-grid" style="grid-template-columns:repeat(2,minmax(0,1fr))">
+                        <div class="ed2-field"><label class="ed2-label">姓名 *</label><input type="text" class="sc-input" name="name" required></div>
+                        <div class="ed2-field"><label class="ed2-label">性别</label><select class="sc-select" name="gender"><option value="男">男</option><option value="女">女</option></select></div>
+                        <div class="ed2-field"><label class="ed2-label">队内职务</label><input type="text" class="sc-input" name="team_role" placeholder="分队长 / 队员"></div>
+                        <div class="ed2-field"><label class="ed2-label">联系电话</label><input type="text" class="sc-input" name="phone"></div>
+                        <div class="ed2-field"><label class="ed2-label">乡镇（街道）</label><input type="text" class="sc-input" name="town"></div>
+                        <div class="ed2-field"><label class="ed2-label">村（社区）</label><input type="text" class="sc-input" name="village"></div>
+                        <div class="ed2-field"><label class="ed2-label">单位职务</label><input type="text" class="sc-input" name="unit_role"></div>
+                        <div class="ed2-field"><label class="ed2-label">救援特长</label><input type="text" class="sc-input" name="rescue_skill" placeholder="抢险排涝 / 医疗救护 / 转移安置"></div>
+                        <div class="ed2-field" style="grid-column:span 2"><label class="ed2-label">家庭住址</label><input type="text" class="sc-input" name="address"></div>
+                    </div>
+                </div>
+                <footer class="ed2-footer">
+                    <button type="button" class="sc-btn sc-btn--secondary" data-bs-dismiss="modal">取消</button>
+                    <button type="submit" class="sc-btn sc-btn--primary">保存</button>
+                </footer>
+            </form>
+        </div>
+    </div>
+</div>
+
+{# ── 新增应急/消防物资弹窗 ── #}
+<div class="modal fade" id="emSupplyModal" tabindex="-1">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="ed2-shell" role="dialog" aria-modal="true">
+            <form id="emSupplyForm">
+                <header class="ed2-header">
+                    <div><h3 class="ed2-title">新增应急/消防物资</h3><p class="ed2-subtitle">应急与消防物资总账 · 同构归一应急/消防/防汛三表</p></div>
+                    <button type="button" class="ed2-close" data-bs-dismiss="modal" aria-label="关闭"><i class="bi bi-x-lg"></i></button>
+                </header>
+                <div class="ed2-body">
+                    <div class="ed2-grid" style="grid-template-columns:repeat(2,minmax(0,1fr))">
+                        <div class="ed2-field"><label class="ed2-label">物资类别</label><select class="sc-select" name="category"><option value="应急物资">应急物资</option><option value="消防物资">消防物资</option><option value="防汛减灾">防汛减灾</option></select></div>
+                        <div class="ed2-field"><label class="ed2-label">名称 *</label><input type="text" class="sc-input" name="name" required></div>
+                        <div class="ed2-field"><label class="ed2-label">数量</label><input type="number" min="0" class="sc-input" name="quantity" value="1"></div>
+                        <div class="ed2-field"><label class="ed2-label">存放地点</label><input type="text" class="sc-input" name="storage_location"></div>
+                        <div class="ed2-field"><label class="ed2-label">是否正常</label><select class="sc-select" name="is_normal"><option value="是">是</option><option value="否">否</option></select></div>
+                        <div class="ed2-field"><label class="ed2-label">是否增补</label><select class="sc-select" name="need_refill"><option value="否">否</option><option value="是">是</option></select></div>
+                        <div class="ed2-field" style="grid-column:span 2"><label class="ed2-label">备注</label><input type="text" class="sc-input" name="remark"></div>
+                    </div>
+                </div>
+                <footer class="ed2-footer">
+                    <button type="button" class="sc-btn sc-btn--secondary" data-bs-dismiss="modal">取消</button>
+                    <button type="submit" class="sc-btn sc-btn--primary">保存</button>
+                </footer>
+            </form>
+        </div>
+    </div>
+</div>
+
+{# ── 新增值班排班弹窗 ── #}
+<div class="modal fade" id="emDutyModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="ed2-shell" role="dialog" aria-modal="true">
+            <form id="emDutyForm">
+                <header class="ed2-header">
+                    <div><h3 class="ed2-title">新增值班排班</h3><p class="ed2-subtitle">防汛/劝导值班表 · 值班电话自动 R12 加密</p></div>
+                    <button type="button" class="ed2-close" data-bs-dismiss="modal" aria-label="关闭"><i class="bi bi-x-lg"></i></button>
+                </header>
+                <div class="ed2-body">
+                    <div class="ed2-grid" style="grid-template-columns:repeat(2,minmax(0,1fr))">
+                        <div class="ed2-field"><label class="ed2-label">值班类型</label><select class="sc-select" name="duty_type"><option value="防汛减灾">防汛减灾</option><option value="交通劝导">交通劝导</option></select></div>
+                        <div class="ed2-field"><label class="ed2-label">年度</label><input type="number" class="sc-input" name="duty_year" value="2026"></div>
+                        <div class="ed2-field"><label class="ed2-label">日期 *</label><input type="date" class="sc-input" name="duty_date" required></div>
+                        <div class="ed2-field"><label class="ed2-label">周数</label><input type="text" class="sc-input" name="week_label" placeholder="如：第24周"></div>
+                        <div class="ed2-field"><label class="ed2-label">值班人员 *</label><input type="text" class="sc-input" name="staff_name" required></div>
+                        <div class="ed2-field"><label class="ed2-label">值班电话</label><input type="text" class="sc-input" name="phone"></div>
+                    </div>
+                </div>
+                <footer class="ed2-footer">
+                    <button type="button" class="sc-btn sc-btn--secondary" data-bs-dismiss="modal">取消</button>
+                    <button type="submit" class="sc-btn sc-btn--primary">保存</button>
+                </footer>
+            </form>
+        </div>
+    </div>
+</div>
+
+{# ── Patch 191D：应急管理统一极简导入弹窗（覆盖队伍 / 物资 / 值班表） ── #}
+<div class="modal fade" id="emImportModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered" style="max-width:540px">
+        <div class="sc-modal pw-modal" role="dialog" aria-modal="true">
+            <header class="sc-modal__header">
+                <h3 class="sc-modal__title" id="emImportModalTitle">批量导入应急台账</h3>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="关闭"></button>
+            </header>
+            <div class="sc-modal__divider"></div>
+            <div class="sc-modal__body">
+                <div id="emImportDropZone" class="pw-drop" role="button" tabindex="0">
+                    <div style="font-weight:600;color:var(--c-ink,#171717);margin-bottom:4px">点击或拖拽 Excel 文件到此处</div>
+                    <div style="font-size:12px;color:var(--c-muted-2,#737373)">支持 .xlsx / .xls / .csv / .xlsm（旧版 .et 请先另存为 .xlsx）</div>
+                    <input type="file" id="emImportFileInput" accept=".xlsx,.xls,.xlsb,.csv,.xlsm" hidden>
+                    <div id="emImportFileName" style="margin-top:8px;font-size:12.5px;font-weight:600;color:var(--c-ink,#171717)" hidden></div>
+                </div>
+            </div>
+            <footer class="sc-modal__footer">
+                <button type="button" class="sc-btn sc-btn--secondary" data-bs-dismiss="modal">关闭</button>
+                <button type="button" class="sc-btn sc-btn--primary" id="btnEmImportSubmit" disabled>开始导入</button>
+            </footer>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{{ url_for('static', filename='js/pages/module_word_docs.js') }}"></script>
+<script src="{{ url_for('static', filename='js/pages/safety_emergency.js') }}"></script>
+{% endblock %}

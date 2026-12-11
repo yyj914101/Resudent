@@ -1,0 +1,224 @@
+/* Patch 191A：全站统一极简防呆导入弹窗增强样式（1:1 对齐已验收原型）
+ *
+ * 只做「重排后的视觉收敛」，不改任何页面既有类名与 DOM 契约；
+ * 颜色一律走 tokens.css 语义令牌（--c-success / --c-danger / --c-cat-1-weak …）。
+ */
+.pw-modal.sim-enhanced .sc-modal__body {
+    gap: 14px;
+    padding: 20px 24px;
+}
+.pw-modal.sim-enhanced .pw-drop {
+    padding: 26px 20px;
+}
+.pw-modal.sim-enhanced .pw-staged {
+    margin-top: 0;
+}
+
+/* ── 安全提示条（默认绿 / 覆盖模式红） ── */
+.sim-safe-strip {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 9px 12px;
+    border-radius: var(--r-ctrl, 8px);
+    background: var(--c-cat-1-weak);
+    border: 1px solid var(--c-cat-1-weak);
+    color: var(--c-success);
+    font-size: 12.5px;
+    line-height: 1.5;
+}
+.sim-safe-strip strong {
+    color: inherit;
+    font-weight: 600;
+}
+.sim-safe-strip.is-danger {
+    background: var(--c-badge-danger-bg);
+    border-color: var(--c-badge-danger-bg);
+    color: var(--c-danger);
+}
+
+/* 「仅新增」卡片说明被折叠后，正文保留一行大白话 */
+.sim-safe-hint {
+    margin-top: -6px;
+    padding: 0 2px;
+    font-size: 12px;
+    line-height: 1.5;
+    color: var(--c-muted);
+}
+
+/* ── 高级选项折叠 ── */
+.sim-adv-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+.sim-adv-toggle {
+    align-self: flex-start;
+    border: 0;
+    background: transparent;
+    padding: 2px 0;
+    color: var(--c-muted);
+    font-size: 12.5px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    transition: color .15s ease;
+}
+.sim-adv-toggle:hover {
+    color: var(--c-ink);
+}
+.sim-adv-toggle:focus-visible {
+    outline: 2px solid var(--c-ink-2);
+    outline-offset: 2px;
+    border-radius: 4px;
+}
+.sim-adv-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding: 14px;
+    border: 1px solid var(--c-line);
+    border-radius: var(--r-ctrl, 8px);
+    background: var(--c-side);
+}
+
+/* ── 覆盖模式口令护栏 ── */
+.sim-danger-box {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 10px 12px;
+    border-radius: var(--r-ctrl, 8px);
+    background: var(--c-badge-danger-bg);
+    border: 1px solid var(--c-badge-danger-bg);
+    color: var(--c-danger);
+    font-size: 12.5px;
+    line-height: 1.5;
+}
+.sim-danger-box strong {
+    color: inherit;
+    font-weight: 600;
+}
+.sim-guard-input {
+    width: 100%;
+    height: 34px;
+    padding: 0 10px;
+    border: 1px solid var(--c-danger);
+    border-radius: var(--r-ctrl, 8px);
+    background: var(--c-surface);
+    color: var(--c-ink);
+    font-size: 13px;
+    outline: none;
+}
+.sim-guard-input:focus {
+    border-color: var(--c-danger);
+    box-shadow: 0 0 0 2px var(--c-badge-danger-bg);
+}
+.sim-guard-input::placeholder {
+    color: var(--c-faint);
+}
+
+/* ── 页脚：模板下载贴左，取消/提交靠右 ── */
+.pw-modal.sim-enhanced .sc-modal__footer {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+.sim-tpl-foot-btn {
+    margin-right: auto;
+    border: 0;
+    background: transparent;
+    color: var(--c-ink-5);
+    font-size: 12.5px;
+    padding: 4px 8px;
+    border-radius: 6px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    text-decoration: none;
+}
+.sim-tpl-foot-btn:hover {
+    background: var(--c-hover);
+    color: var(--c-ink);
+}
+.sim-tpl-foot-btn:focus-visible {
+    outline: 2px solid var(--c-ink-2);
+    outline-offset: 2px;
+}
+/* 党员页原模板按钮在页脚：改造成同一枚左下角文字按钮，隐藏原大按钮 */
+.sim-tpl-orig {
+    display: none;
+}
+
+/* 覆盖模式主按钮转红（原 .sc-btn--primary 中性黑） */
+.sc-btn.sim-btn-danger {
+    background: var(--c-danger);
+    border-color: var(--c-danger);
+    color: var(--c-surface);
+}
+.sc-btn.sim-btn-danger:hover:not(:disabled) {
+    background: var(--c-danger);
+    border-color: var(--c-danger);
+    filter: brightness(.92);
+}
+.sc-btn.sim-btn-danger:disabled {
+    opacity: .5;
+}
+
+
+/* ═══ Patch 191D：全站统一弹窗防堆叠与防遮挡加固（纯令牌） ═══ */
+.pw-modal.sim-enhanced .sc-modal__body,
+.pw-modal.sim-enhanced .rp-modal__body {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding: 20px 24px;
+}
+.pw-modal.sim-enhanced .pw-drop {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    border: 1.5px dashed var(--c-line-3, #D4D4D4);
+    border-radius: var(--r-ctrl, 10px);
+    background: var(--c-side, #FAFAFA);
+    cursor: pointer;
+    transition: border-color .15s ease, background .15s ease;
+}
+.pw-modal.sim-enhanced .pw-drop:hover,
+.pw-modal.sim-enhanced .pw-drop.is-dragover,
+.pw-modal.sim-enhanced .pw-drop.is-drag {
+    border-color: var(--c-ink-2, #262626);
+    background: var(--c-hover, #F3F4F6);
+}
+.pw-modal.sim-enhanced .sc-field {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 5px;
+    min-width: 0;
+}
+.pw-modal.sim-enhanced .sc-field__label {
+    width: auto;
+    flex: none;
+    white-space: normal;
+    line-height: 1.4;
+}
+.pw-modal.sim-enhanced .sc-field .sc-input,
+.pw-modal.sim-enhanced .sc-field .sc-select,
+.pw-modal.sim-enhanced .sc-field .custom-select {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+}
+.pw-modal.sim-enhanced .rp-modal__footer {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+}

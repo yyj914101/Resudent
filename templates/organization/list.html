@@ -1,0 +1,239 @@
+{% extends "base.html" %}
+
+{% block title %}组织架构{% endblock %}
+{% block page_title %}{% endblock %}
+
+{% block extra_css %}
+    <link href="{{ url_for('static', filename='css/pages/organization_list.css') }}" rel="stylesheet">
+{% endblock %}
+
+{% block content %}
+{% from 'components/_macros/module_tabs.html' import module_tabs %}
+
+{{ module_tabs('org', 'structure') }}
+
+<header class="sc-page-head">
+    <div class="sc-page-head__title">
+        <h2 class="sc-page-head__name">组织架构</h2>
+        <p class="sc-page-head__meta" id="orgHeadMeta">共 {{ head_total or 0 }} 人 · 现任 {{ head_current or 0 }} 人（独立台账 · 与民兵台账分开维护）</p>
+    </div>
+    <div class="sc-page-head__actions">
+        <button type="button" class="sc-btn sc-btn--secondary" id="btnOpenRosterImport" onclick="openRosterImportModal()">
+            <i class="bi bi-file-earmark-spreadsheet"></i> 批量导入三委花名册
+        </button>
+        <button type="button" class="sc-btn sc-btn--secondary" id="btnClearOrgScope" onclick="clearCurrentOrgScope()">
+            <i class="bi bi-trash3"></i> 清空当前机构
+        </button>
+        <button type="button" class="sc-btn sc-btn--secondary" onclick="exportData()">
+            <i class="bi bi-download"></i> 导出
+        </button>
+        <button type="button" class="sc-btn sc-btn--primary" onclick="openAddModal()">
+            <i class="bi bi-plus-circle"></i> 新增成员
+        </button>
+    </div>
+</header>
+
+<!-- 6 块机构快切分栏卡（全部机构 + 5 规范机构） -->
+<div class="org-subtabs" id="orgSubtabs"></div>
+
+<section class="sc-card">
+    <form class="org-toolbar" id="searchForm" onsubmit="return false;">
+        <input type="text" class="sc-input" name="name" id="search_name" placeholder="搜索姓名 / 职位 / 小组 / 分工" style="width:220px">
+        <select class="sc-select" name="is_current" id="search_is_current" style="width:130px">
+            <option value="">全部状态</option>
+            <option value="1">现任</option>
+            <option value="0">离任</option>
+        </select>
+        <input type="hidden" name="org_type" id="search_org_type" value="">
+        <button type="button" class="sc-btn sc-btn--secondary" onclick="searchData(1)"><i class="bi bi-search"></i> 查询</button>
+        <span class="sc-col-count" id="orgColCount" style="margin-left:auto"></span>
+        <span id="orgColHost"></span>
+    </form>
+
+    <div class="org-schema-tip" id="orgSchemaTip">
+        <span>当前视图：全部机构统一物理列；切换上方机构分栏卡自动切换 A / B 组专属业务列，点击任意行查看详情。</span>
+    </div>
+
+    <div class="sc-table-wrap">
+        <table class="sc-table" id="dataTable">
+            <thead class="sc-table__head" id="orgThead"></thead>
+            <tbody id="tableBody"></tbody>
+        </table>
+    </div>
+
+    <div class="sc-pagination">
+        <span class="sc-pagination__stat" id="pageStat"></span>
+        <ul class="sc-pagination__pager" id="pagination"></ul>
+    </div>
+</section>
+
+<!-- 新增/编辑成员弹窗（随所选机构分类动态显隐分组字段） -->
+<div class="modal fade" id="formModal" tabindex="-1" aria-labelledby="modalTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered org-modal-dialog">
+        <div class="sc-modal" role="dialog" aria-modal="true">
+            <form id="dataForm">
+                <input type="hidden" name="id" id="editId">
+                <header class="sc-modal__header">
+                    <h3 class="sc-modal__title" id="modalTitle">新增组织成员</h3>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="关闭"></button>
+                </header>
+                <div class="sc-modal__divider"></div>
+                <div class="sc-modal__body">
+                    <div class="org-form-grid">
+                        <div class="sc-field">
+                            <label class="sc-field__label" for="f_org_type">机构分类<span class="sc-field__required">*</span></label>
+                            <select class="sc-select" name="org_type" id="f_org_type" required>
+                                <option value="党委成员">党委成员（A组）</option>
+                                <option value="居委成员">居委成员（A组）</option>
+                                <option value="居务监督委员会">居务监督委员会（B组）</option>
+                                <option value="居民小组长">居民小组长（B组）</option>
+                                <option value="居民代表">居民代表（B组）</option>
+                            </select>
+                        </div>
+                        <div class="sc-field">
+                            <label class="sc-field__label" for="f_name">姓名<span class="sc-field__required">*</span></label>
+                            <input type="text" class="sc-input" name="name" id="f_name" placeholder="请输入姓名" required>
+                        </div>
+                        <div class="sc-field">
+                            <label class="sc-field__label" for="f_serial_no">原表序号</label>
+                            <input type="text" class="sc-input" name="serial_no" id="f_serial_no" placeholder="如 1">
+                        </div>
+                        <div class="sc-field">
+                            <label class="sc-field__label" for="f_gender">性别</label>
+                            <select class="sc-select" name="gender" id="f_gender">
+                                <option value="">请选择</option>
+                                <option value="男">男</option>
+                                <option value="女">女</option>
+                            </select>
+                        </div>
+                        <div class="sc-field">
+                            <label class="sc-field__label" for="f_age">年龄</label>
+                            <input type="text" class="sc-input" name="age" id="f_age" placeholder="如 46">
+                        </div>
+                        <div class="sc-field">
+                            <label class="sc-field__label" for="f_education">文化程度</label>
+                            <input type="text" class="sc-input" name="education" id="f_education" placeholder="大专 / 本科 / 高中">
+                        </div>
+                        <div class="sc-field" id="wrapPosition">
+                            <label class="sc-field__label" for="f_position">职位 / 职务</label>
+                            <input type="text" class="sc-input" name="position" id="f_position" list="orgPositionDatalist" placeholder="如 党委书记 / 主任" autocomplete="off">
+                            <datalist id="orgPositionDatalist"></datalist>
+                        </div>
+                        <div class="sc-field" id="wrapJoinParty">
+                            <label class="sc-field__label" for="f_join_party_date">入党时间</label>
+                            <input type="text" class="sc-input" name="join_party_date" id="f_join_party_date" placeholder="如 2015.06">
+                        </div>
+                        <div class="sc-field" id="wrapGroup">
+                            <label class="sc-field__label" for="f_village_group">所在小组</label>
+                            <input type="text" class="sc-input" name="village_group" id="f_village_group" placeholder="如 1组 / 2组">
+                        </div>
+                        <div class="sc-field" id="wrapPolitics">
+                            <label class="sc-field__label" for="f_politics_status">政治面貌</label>
+                            <input type="text" class="sc-input" name="politics_status" id="f_politics_status" list="orgPoliticsDatalist" placeholder="中共党员 / 群众" autocomplete="off">
+                            <datalist id="orgPoliticsDatalist"></datalist>
+                        </div>
+                        <div class="sc-field">
+                            <label class="sc-field__label" for="f_id_card">身份证号码</label>
+                            <input type="text" class="sc-input" name="id_card" id="f_id_card" placeholder="18 位身份证号">
+                        </div>
+                        <div class="sc-field">
+                            <label class="sc-field__label" for="f_phone">联系电话</label>
+                            <input type="text" class="sc-input" name="phone" id="f_phone" placeholder="手机或座机号">
+                        </div>
+                        <div class="sc-field org-form-grid__full" id="wrapDivision">
+                            <label class="sc-field__label" for="f_division">工作分工（A组：党委/居委）</label>
+                            <input type="text" class="sc-input" name="division" id="f_division" placeholder="如 党建、武装、综治">
+                        </div>
+                        <div class="sc-field org-form-grid__span2">
+                            <label class="sc-field__label" for="f_remark">备注</label>
+                            <input type="text" class="sc-input" name="remark" id="f_remark" placeholder="选填">
+                        </div>
+                        <div class="sc-field" style="justify-content:flex-end;padding-bottom:6px">
+                            <label style="display:inline-flex;align-items:center;gap:8px;cursor:pointer">
+                                <input type="checkbox" class="sc-checkbox" name="is_current" id="f_is_current" value="1" checked>
+                                <span class="org-check-label">当前在任（勾选现任）</span>
+                            </label>
+                        </div>
+                    </div>
+                </div>
+                <footer class="sc-modal__footer">
+                    <button type="button" class="sc-btn sc-btn--secondary" data-bs-dismiss="modal">取消</button>
+                    <button type="submit" class="sc-btn sc-btn--primary">保存</button>
+                </footer>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- 180 重做：d2-shell 宽幅分段式成员详情弹窗 -->
+<div class="modal fade" id="orgDetailModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered org-d2-dialog">
+        <div class="sc-modal org-d2-modal" role="dialog" aria-modal="true">
+            <div class="d2-hero">
+                <div class="d2-hero__l">
+                    <div class="d2-avatar d2-avatar--party" id="d2Avatar">张</div>
+                    <div class="d2-identity">
+                        <div class="d2-name-row">
+                            <span class="d2-name" id="d2Name">成员详情</span>
+                            <span class="d2-serial" id="d2Serial" style="display:none">#1</span>
+                            <span class="sc-badge sc-badge--info" id="d2OrgBadge">党委成员</span>
+                            <span class="sc-badge sc-badge--muted" id="d2GroupBadge">A组</span>
+                            <span class="sc-badge sc-badge--success" id="d2StatusBadge">现任</span>
+                        </div>
+                        <div class="d2-sub-row" id="d2SubRow">—</div>
+                    </div>
+                </div>
+                <div class="d2-hero__r">
+                    <button type="button" class="sc-btn sc-btn--secondary" id="d2BtnToggleMask">显示明文</button>
+                    <button type="button" class="sc-btn sc-btn--secondary" id="d2BtnCopySummary">复制摘要</button>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="关闭"></button>
+                </div>
+            </div>
+            <div class="d2-body" id="orgDetailBody"></div>
+            <footer class="d2-footer">
+                <div class="d2-nav">
+                    <button type="button" class="sc-btn sc-btn--secondary" id="d2BtnPrev">← 上一条</button>
+                    <span class="d2-nav-pos" id="d2NavPos">第 1 / 1 条</span>
+                    <button type="button" class="sc-btn sc-btn--secondary" id="d2BtnNext">下一条 →</button>
+                </div>
+                <div class="d2-actions">
+                    <button type="button" class="sc-btn sc-btn--text is-danger" id="d2BtnDelete">删除记录</button>
+                    <button type="button" class="sc-btn sc-btn--secondary" data-bs-dismiss="modal">关闭</button>
+                    <button type="button" class="sc-btn sc-btn--primary" id="d2BtnEdit"><i class="bi bi-pencil"></i> 编辑此记录</button>
+                </div>
+            </footer>
+        </div>
+    </div>
+</div>
+
+<!-- 批量导入三委花名册（多 Sheet 勾选导入） -->
+<div class="modal fade" id="rosterImportModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered" style="max-width:620px">
+        <div class="sc-modal pw-modal" data-sim-manual-submit="1" role="dialog" aria-modal="true">
+            <header class="sc-modal__header">
+                <h3 class="sc-modal__title">批量导入三委花名册</h3>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="关闭"></button>
+            </header>
+            <div class="sc-modal__divider"></div>
+            <div class="sc-modal__body">
+                <div id="rosterDropZone" class="pw-drop" role="button" tabindex="0">
+                    <div style="font-weight:600;color:var(--c-ink,#171717);margin-bottom:4px">点击或拖拽三委花名册 Excel 到此处</div>
+                    <div style="font-size:12px;color:var(--c-muted-2,#737373)">支持 .xlsx / .xls / .csv · 自动识别表格内的各个工作表</div>
+                    <input type="file" id="rosterFileInput" accept=".xlsx,.xls,.xlsb,.csv,.xlsm" hidden>
+                    <div id="rosterFileName" style="margin-top:8px;font-size:12.5px;font-weight:600;color:var(--c-ink,#171717)" hidden></div>
+                </div>
+                <div id="rosterSheetWrap" class="org-sheet-list" data-sim-keep="1"></div>
+            </div>
+            <footer class="sc-modal__footer">
+                <button type="button" class="sc-btn sc-btn--secondary" data-bs-dismiss="modal">取消</button>
+                <button type="button" class="sc-btn sc-btn--primary" id="btnRunRosterImport" disabled>开始导入</button>
+            </footer>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>window.__ORG_INIT_COUNTS__ = {{ (org_counts or {}) | tojson }};</script>
+<script src="{{ url_for('static', filename='js/pages/organization_list.js') }}"></script>
+{% endblock %}

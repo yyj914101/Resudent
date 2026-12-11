@@ -1,0 +1,255 @@
+{% extends "base.html" %}
+{% block title %}居民查询{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/pages/resident_list.css') }}">
+{% endblock %}
+
+{% block page_title %}{% endblock %}
+
+{% block content %}
+{% from 'components/_macros/module_tabs.html' import module_tabs %}
+
+{{ module_tabs('resident', 'query') }}
+
+<div class="rq-page">
+    <header class="sc-page-head">
+        <div class="sc-page-head__title">
+            <h2 class="sc-page-head__name">居民查询</h2>
+            <p class="sc-page-head__meta">首屏直出辖区在册人口概览 · 支持按人明细 / 按户汇总无缝切换 · 组别与流入快筛 · 页内拖拽批量导入</p>
+        </div>
+        <div class="sc-page-head__actions">
+            <button type="button" class="sc-btn sc-btn--secondary" id="btnImportOpen"><i class="bi bi-upload"></i> 批量导入</button>
+            <button type="button" class="sc-btn sc-btn--secondary" id="btnExport"><i class="bi bi-download"></i> <span id="exportLabel">导出明细</span></button>
+            <a class="sc-btn sc-btn--primary" href="{{ url_for('resident.add') }}"><i class="bi bi-plus-circle"></i> 新增居民</a>
+        </div>
+    </header>
+
+    {# 4 卡人口 KPI 概览（纯 SQL 聚合，零 R12 密文解密） #}
+    <section class="rq-kpi-grid" aria-label="辖区人口核心指标">
+        <button type="button" class="rq-kpi-card is-selected" data-kpi="all" id="kpiAll">
+            <div class="rq-kpi-label"><span>在册居民总数</span><span class="adr-badge">含流入党员</span></div>
+            <div class="rq-kpi-val" id="kpiActiveVal">--</div>
+            <div class="rq-kpi-sub" id="kpiActiveSub">全库加载中...</div>
+        </button>
+        <button type="button" class="rq-kpi-card" data-kpi="household" id="kpiHousehold">
+            <div class="rq-kpi-label"><span>在册总户数</span><span class="adr-badge">按户汇总</span></div>
+            <div class="rq-kpi-val" id="kpiHhVal">--</div>
+            <div class="rq-kpi-sub">点击直接切换至「按户汇总」视图</div>
+        </button>
+        <button type="button" class="rq-kpi-card" data-kpi="inflow" id="kpiInflow">
+            <div class="rq-kpi-label"><span>流入人员（党员户籍不在）</span><span class="adr-badge adr-badge--info">计入首页</span></div>
+            <div class="rq-kpi-val" id="kpiInflowVal">--</div>
+            <div class="rq-kpi-sub">点击一键筛选流动状态 =「流入」</div>
+        </button>
+        <button type="button" class="rq-kpi-card" data-kpi="inactive" id="kpiInactive">
+            <div class="rq-kpi-label"><span>已死亡 / 迁出</span><span class="adr-badge adr-badge--danger">历史留档</span></div>
+            <div class="rq-kpi-val rq-kpi-val--warn" id="kpiInactiveVal">--</div>
+            <div class="rq-kpi-sub" id="kpiInactiveSub">含死亡时间留痕与状态追溯</div>
+        </button>
+    </section>
+
+    {# 所在组分段药丸 + 查询口径双视图切换 #}
+    <div class="rq-rail-bar">
+        <div class="rq-seg-group" id="groupRail" role="tablist" aria-label="所在组快筛">
+            <button type="button" class="rq-seg-btn is-active" data-group="">全部</button>
+        </div>
+        <div class="rq-seg-group" data-mode-group id="modeToggle" role="tablist" aria-label="查询口径切换">
+            <button type="button" class="rq-seg-btn mode-btn is-active" data-mode="detail">居民明细</button>
+            <button type="button" class="rq-seg-btn mode-btn" data-mode="household">按户汇总</button>
+        </div>
+    </div>
+
+    {# 检索与折叠高级筛选卡片（性能守卫：回车 / 点查询触发，零 oninput 密文风暴） #}
+    <section class="rq-filter-card">
+        <form class="rq-toolbar" id="searchForm" autocomplete="off">
+            <input type="text" class="sc-input rq-input-kw" id="searchKeyword" placeholder="姓名 / 身份证号 / 电话 / 户号（回车查询）">
+            <select class="sc-select" id="searchStatus" style="width:118px" aria-label="人员状态">
+                <option value="">全部状态</option>
+                <option value="normal">正常</option>
+                <option value="deceased">已死亡</option>
+                <option value="moved_out">迁出</option>
+            </select>
+            <select class="sc-select" id="searchFlowStatus" style="width:118px" aria-label="流动状态">
+                <option value="">全部流动</option>
+                <option value="常住">常住</option>
+                <option value="流入">流入</option>
+                <option value="流出">流出</option>
+            </select>
+            <select class="sc-select" id="searchHouseholdProp" style="width:152px" aria-label="户属性或标签">
+                <option value="">全部标签/户属性</option>
+            </select>
+            <button type="submit" class="sc-btn sc-btn--primary" id="btnSearch"><i class="bi bi-search"></i> 查询</button>
+            <button type="button" class="sc-btn sc-btn--secondary" id="btnReset"><i class="bi bi-arrow-counterclockwise"></i> 重置</button>
+            <button type="button" class="sc-btn sc-btn--secondary" id="btnToggleAdv">
+                <i class="bi bi-sliders"></i> 高级筛选<span class="rq-btn-count" id="advCount" style="display:none">0</span>
+            </button>
+            <div class="rq-toolbar-spacer"></div>
+            <span class="sc-pagination__stat" id="statsText"></span>
+        </form>
+
+        {# 折叠高级筛选抽屉（4 列整齐栅格，默认收起） #}
+        <div class="rq-adv-drawer" id="advancedSearch" style="display:none">
+            <div class="rq-adv-grid">
+                <div class="rq-adv-field">
+                    <label class="rq-adv-label" for="searchGender">性别</label>
+                    <select class="sc-select" id="searchGender">
+                        <option value="">全部</option>
+                        <option value="男">男</option>
+                        <option value="女">女</option>
+                    </select>
+                </div>
+                <div class="rq-adv-field">
+                    <label class="rq-adv-label">年龄区间</label>
+                    <div class="rq-age-pair">
+                        <input type="number" class="sc-input" id="searchAgeMin" placeholder="最小" min="0" max="150">
+                        <span style="color:var(--rq-muted)">—</span>
+                        <input type="number" class="sc-input" id="searchAgeMax" placeholder="最大" min="0" max="150">
+                    </div>
+                </div>
+                <div class="rq-adv-field">
+                    <label class="rq-adv-label" for="searchPoliticsStatus">政治面貌</label>
+                    <select class="sc-select" id="searchPoliticsStatus"><option value="">全部</option></select>
+                </div>
+                <div class="rq-adv-field">
+                    <label class="rq-adv-label" for="searchHouseholdType">户口类型</label>
+                    <select class="sc-select" id="searchHouseholdType"><option value="">全部</option></select>
+                </div>
+                <div class="rq-adv-field">
+                    <label class="rq-adv-label" for="searchVillageGroup">所在组</label>
+                    <select class="sc-select" id="searchVillageGroup"><option value="">全部</option></select>
+                </div>
+                <div class="rq-adv-field">
+                    <label class="rq-adv-label" for="searchAddress">家庭住址（模糊）</label>
+                    <input type="text" class="sc-input" id="searchAddress" placeholder="小区 / 门牌关键字">
+                </div>
+                <div class="rq-adv-field">
+                    <label class="rq-adv-label" for="searchHouseholdCode">户号（精确）</label>
+                    <input type="text" class="sc-input rq-mono" id="searchHouseholdCode" placeholder="如 H0001">
+                </div>
+                <div class="rq-adv-field">
+                    <label class="rq-adv-label" for="searchPhone">联系电话</label>
+                    <input type="text" class="sc-input rq-mono" id="searchPhone" placeholder="输入电话号码">
+                </div>
+            </div>
+        </div>
+
+        {# 已选筛选条件芯片条 #}
+        <div class="rq-active-chips" id="activeChips"></div>
+    </section>
+
+    {# 主数据表格卡片 #}
+    <section class="sc-card">
+        <div class="sc-table-wrap">
+            <table class="sc-table" id="residentTable">
+                <thead id="tableHead">
+                    <tr id="detailHead">
+                        <th class="sc-table__th" style="width:44px">#</th>
+                        <th class="sc-table__th" style="width:88px">姓名</th>
+                        <th class="sc-table__th" style="width:56px">性别</th>
+                        <th class="sc-table__th" style="width:64px">年龄</th>
+                        <th class="sc-table__th" style="width:68px">民族</th>
+                        <th class="sc-table__th" style="width:164px">身份证号（脱敏）</th>
+                        <th class="sc-table__th" style="width:124px">联系电话</th>
+                        <th class="sc-table__th" style="width:84px">所在组</th>
+                        <th class="sc-table__th" style="width:88px">户号</th>
+                        <th class="sc-table__th" style="width:88px">户主姓名</th>
+                        <th class="sc-table__th">家庭住址</th>
+                        <th class="sc-table__th" style="width:96px">政治面貌</th>
+                        <th class="sc-table__th" style="width:92px">户口类型</th>
+                        <th class="sc-table__th" style="width:84px">是否本地</th>
+                        <th class="sc-table__th" style="width:92px">与户主关系</th>
+                        <th class="sc-table__th" style="width:96px">户属性</th>
+                        <th class="sc-table__th" style="width:120px">身份细节</th>
+                        <th class="sc-table__th" style="width:120px">标签</th>
+                        <th class="sc-table__th" style="width:92px">状态</th>
+                        <th class="sc-table__th" style="width:104px">死亡时间</th>
+                        <th class="sc-table__th" style="width:80px">流动</th>
+                        <th class="sc-table__th" style="width:120px">备注</th>
+                        <th class="sc-table__th" style="width:144px">操作</th>
+                    </tr>
+                    <tr id="householdHead" style="display:none">
+                        <th class="sc-table__th" style="width:48px">#</th>
+                        <th class="sc-table__th" style="width:148px">户主姓名 / 户号</th>
+                        <th class="sc-table__th">所在组 / 家庭住址</th>
+                        <th class="sc-table__th" style="width:168px">户主身份证号</th>
+                        <th class="sc-table__th" style="width:126px">户主联系电话</th>
+                        <th class="sc-table__th" style="width:86px">家庭人数</th>
+                        <th class="sc-table__th" style="width:150px">户属性 / 异常提示</th>
+                        <th class="sc-table__th" style="width:162px">操作</th>
+                    </tr>
+                </thead>
+                <tbody id="residentTbody">
+                    <tr><td colspan="23" class="text-center text-muted py-4">正在加载辖区居民档案...</td></tr>
+                </tbody>
+            </table>
+        </div>
+
+        <div class="sc-pagination">
+            <div class="sc-row-actions">
+                <span class="sc-pagination__stat">共 <strong id="totalCount">0</strong> 条<span id="pageInfo"></span></span>
+                <select class="sc-select" id="pageSizeSelect" style="height:28px;font-size:12px" aria-label="每页条数">
+                    <option value="15" selected>15 条/页</option>
+                    <option value="100">100 条/页</option>
+                </select>
+                <span class="sc-pagination__stat" id="footerInfo">每页 15 条</span>
+            </div>
+            <div class="sc-row-actions">
+                <ul class="sc-pagination__pager" id="pagination"></ul>
+                <span class="sc-pagination__stat">跳至</span>
+                <input type="number" class="sc-input" id="jumpPage" min="1" style="width:60px;height:30px;text-align:center">
+                <span class="sc-pagination__stat">页</span>
+                <button type="button" class="sc-btn sc-btn--secondary" id="btnJumpPage" style="height:30px">GO</button>
+            </div>
+        </div>
+    </section>
+</div>
+
+{# 页内批量导入弹窗（ADR-022 统一 File Drop Zone，不跳离当前查询上下文） #}
+<div class="modal fade" id="importModal" tabindex="-1" aria-labelledby="importModalTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content sc-modal pw-modal">
+            <div class="modal-header sc-modal__header">
+                <div>
+                    <h5 class="modal-title sc-modal__title" id="importModalTitle">批量导入居民主档台账</h5>
+                    <div class="rq-cell-sub">页内完成标准模板快速导入，保留当前查询上下文</div>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="关闭"></button>
+            </div>
+            <div class="modal-body sc-modal__body">
+                <div class="rq-rule-chips">
+                    <span class="adr-badge">已死亡 + 死亡时间自动落库</span>
+                    <span class="adr-badge">缺户主姓名自动按户号回填</span>
+                    <span class="adr-badge">党员户籍不在 → 流入</span>
+                    <span class="adr-badge">所在组规范为 1组~4组</span>
+                    <span class="adr-badge">是否残疾/退休仅留 ext_data</span>
+                </div>
+                <div class="rq-drop-zone" id="importDropZone" tabindex="0" role="button" aria-label="点击或拖拽上传 Excel 文件">
+                    <input type="file" id="importFileInput" accept=".xlsx,.xls,.xlsb,.csv,.xlsm" style="display:none">
+                    <div class="rq-drop-zone__title" id="importDropTitle">点击选择或拖拽居民台账 Excel 文件到此处</div>
+                    <div class="rq-drop-zone__desc">支持 .xlsx 标准模板快速导入；如需自定义列映射请点击左下角进入高级映射</div>
+                </div>
+                <div class="rq-import-mode">
+                    <label><input type="radio" name="importMode" value="append" checked> 仅新增（跳过已有身份证）</label>
+                    <label><input type="radio" name="importMode" value="overwrite"> 覆盖更新（非空字段更新）</label>
+                </div>
+                <div class="rq-import-res" id="importResultBox"></div>
+            </div>
+            <div class="modal-footer sc-modal__footer" style="justify-content:space-between">
+                <a class="sc-btn sc-btn--secondary" href="{{ url_for('resident.add', tab='custom') }}" id="btnGoCustomMap">高级自定义映射 &rarr;</a>
+                <div style="display:flex;gap:8px">
+                    <button type="button" class="sc-btn sc-btn--secondary" data-bs-dismiss="modal">关闭</button>
+                    <button type="button" class="sc-btn sc-btn--primary" id="btnImportSubmit">开始导入</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% include "resident/detail_modal.html" %}
+{% endblock %}
+
+{% block extra_js %}
+<script>window.__RESIDENT_INIT__ = { name: {{ initial_name|tojson }} };</script>
+<script src="{{ url_for('static', filename='js/pages/resident_list.js') }}"></script>
+{% endblock %}

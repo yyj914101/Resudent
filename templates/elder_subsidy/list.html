@@ -1,0 +1,380 @@
+{% extends "base.html" %}
+{% from 'components/_macros/civil_shell.html' import page_head, civil_tabs, col_picker, toolbar_actions %}
+{% block title %}高龄补贴 - 村级村务综合管理系统{% endblock %}
+{% block page_title %}高龄补贴{% endblock %}
+{% block extra_css %}
+<link href="{{ url_for('static', filename='css/pages/import_modal_v2.css') }}" rel="stylesheet">
+<link href="{{ url_for('static', filename='css/pages/civil_pages.css') }}" rel="stylesheet">
+{% endblock %}
+{% block content %}
+<div class="sc-civil-page">
+{% set civil_subtitle = (village_name ~ ' · ' if village_name else '') ~ '高龄补贴明细 · 按(身份证+月份)联合唯一 · 最新月份在册 ' ~ (latest_count or 0) ~ ' 人' %}
+{% call page_head('高龄补贴', civil_subtitle) %}
+    <button type="button" class="sc-btn sc-btn--primary" onclick="openAdd()"><i class="bi bi-plus"></i> 新增记录</button>
+    <a class="sc-btn sc-btn--secondary" href="{{ url_for('elder_subsidy.api_template') }}"><i class="bi bi-file-earmark-spreadsheet"></i> 下载 13 列模板</a>
+    <button type="button" class="sc-btn sc-btn--secondary" onclick="$('#esImportModal').modal('show')"><i class="bi bi-upload"></i> 批量导入</button>
+    <button type="button" class="sc-btn sc-btn--secondary" onclick="exportData()"><i class="bi bi-download"></i> 导出明细</button>
+    <button type="button" class="sc-btn sc-btn--secondary" id="btnEsClear" onclick="openClearModal()" style="color:var(--c-danger)"><i class="bi bi-trash3"></i> 清空重导</button>
+{% endcall %}
+{{ civil_tabs('elder-subsidy') }}
+
+<div class="sc-es-stat-strip">
+    <div class="sc-es-stat">
+        <span class="sc-es-stat__label" id="esLblHeadcount">当月发放人数（去重）</span>
+        <span class="sc-es-stat__value" id="esStatPeople">{{ latest_count or 0 }} 人</span>
+        <span class="sc-es-stat__sub" id="esStatRowsSub">共 {{ latest_count or 0 }} 条月度明细</span>
+    </div>
+    <div class="sc-es-stat">
+        <span class="sc-es-stat__label">当前筛选补贴总额</span>
+        <span class="sc-es-stat__value" id="esStatTotal">¥0.00</span>
+        <span class="sc-es-stat__sub" id="esStatReissueSub">其中补发金额 ¥0.00</span>
+    </div>
+    <div class="sc-es-stat">
+        <span class="sc-es-stat__label">年龄档分布（去重）</span>
+        <span class="sc-es-stat__value" id="esStatBands">0 / 0 / 0</span>
+        <span class="sc-es-stat__sub">80–89岁 / 90–99岁 / 100岁+</span>
+    </div>
+    <div class="sc-es-stat">
+        <span class="sc-es-stat__label">当前查看月份</span>
+        <span class="sc-es-stat__value" id="esStatMonth">{{ latest_month or '—' }}</span>
+        <span class="sc-es-stat__sub">切换月份可回溯全年发放与补发</span>
+    </div>
+</div>
+
+
+<div class="d-flex align-items-center gap-2 mb-3" id="esViewTabs" role="tablist">
+    <button type="button" class="sc-btn sc-btn--primary" data-es-tab="ledger">高龄补贴台账（13列）</button>
+    <button type="button" class="sc-btn sc-btn--secondary" data-es-tab="change">增减变动表（软表 V2 同页联动） <span class="sc-badge" id="cntEsChangeTab" style="margin-left:4px">0</span></button>
+</div>
+
+<section class="sc-card" id="esChangeSection" style="display:none;margin-bottom:14px">
+    <div id="esChangeLinkCard" style="padding:12px 16px;border-bottom:1px solid var(--c-line-2);display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+            <span class="sc-badge sc-badge--info">软表 V2 · side_by_side 联动</span>
+            <strong style="font-size:13.5px;color:var(--c-ink)">高龄津贴增减变动表（月度增员 / 减少上报）</strong>
+            <span style="font-size:12px;color:var(--c-muted)" id="esChangeLinkHint">支持从高龄补贴物理库按人一键回填减少侧数据</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+            <button type="button" class="sc-btn sc-btn--secondary" id="btnEsChangeRefresh"><i class="bi bi-arrow-clockwise"></i> 刷新变动表</button>
+            <a class="sc-btn sc-btn--secondary" id="esChangeOpenBtn" href="/dynatable/?module_key=civil"><i class="bi bi-box-arrow-up-right"></i> 全屏编辑变动表</a>
+            <a class="sc-btn sc-btn--secondary" href="/dynatable/upload?module_key=civil"><i class="bi bi-upload"></i> 导入变动表</a>
+        </div>
+    </div>
+    <div class="es-autofill-bar" id="esAutofillBar">
+        <span class="es-autofill-bar__label"><i class="bi bi-lightning-charge"></i> 从高龄库一键回填</span>
+        <select class="sc-select" id="esAutofillTarget" style="width:190px" aria-label="回填目标表"></select>
+        <input type="text" class="sc-input" id="esAutofillInput" placeholder="输入老人姓名或身份证号搜索高龄库..." style="width:240px">
+        <button type="button" class="sc-btn sc-btn--primary" id="btnEsAutofillSearch"><i class="bi bi-search"></i> 搜索回填</button>
+        <span class="small text-muted" id="esAutofillStatus"></span>
+    </div>
+    <div class="es-autofill-results d-none" id="esAutofillResults"></div>
+    <div class="es-sbs-grid" id="esChangeSideGrid">
+        <div class="text-center text-muted py-4" style="grid-column:1/-1">正在加载高龄津贴增减变动软表...</div>
+    </div>
+</section>
+
+<section class="sc-card" id="esLedgerSection">
+    <div class="sc-toolbar">
+        <select class="sc-select" id="searchMonth" style="width:155px;font-weight:600">
+            <option value="">最新月份</option>
+            <option value="ALL">全部月份（年度累计）</option>
+        </select>
+        <input type="text" class="sc-input" id="searchQ" placeholder="姓名 / 身份证号 / 户籍地址" style="width:195px">
+        <select class="sc-select" id="searchAgeBand" style="width:125px">
+            <option value="">全部年龄档</option>
+            <option value="80-89">80–89 岁</option>
+            <option value="90-99">90–99 岁</option>
+            <option value="100+">100 岁及以上</option>
+        </select>
+        <select class="sc-select" id="searchStatus" style="width:125px">
+            <option value="">全部发放状态</option>
+            {% for s in issue_statuses %}<option>{{ s }}</option>{% endfor %}
+        </select>
+        <button type="button" class="sc-btn sc-btn--primary" onclick="loadList(1)"><i class="bi bi-search"></i> 查询</button>
+        {{ toolbar_actions() }}
+    </div>
+    {{ col_picker('elder_subsidy', '姓名|身份证号|性别|年龄|补贴月份|补贴标准|补发金额|联系电话|区划编码|户籍地址|户籍详细地址|主档关联|补贴总额|发放状态|操作') }}
+    <div class="sc-table-wrap sc-es-freeze-wrap">
+        <table class="sc-table sc-es-freeze-table" id="esTable">
+            <thead class="sc-table__head">
+                <tr>
+                    <th class="sc-table__th es-fl-0">姓名</th>
+                    <th class="sc-table__th es-fl-1">身份证号</th>
+                    <th class="sc-table__th sc-table__th--center">性别</th>
+                    <th class="sc-table__th sc-table__th--center">年龄</th>
+                    <th class="sc-table__th sc-table__th--center">补贴月份</th>
+                    <th class="sc-table__th sc-table__th--center">补贴标准</th>
+                    <th class="sc-table__th sc-table__th--center">补发金额</th>
+                    <th class="sc-table__th">联系电话</th>
+                    <th class="sc-table__th">区划编码</th>
+                    <th class="sc-table__th">户籍地址</th>
+                    <th class="sc-table__th">户籍详细地址</th>
+                    <th class="sc-table__th sc-table__th--center">主档关联</th>
+                    <th class="sc-table__th sc-table__th--center">补贴总额</th>
+                    <th class="sc-table__th sc-table__th--center">发放状态</th>
+                    <th class="sc-table__th">操作</th>
+                </tr>
+            </thead>
+            <tbody id="esBody"></tbody>
+        </table>
+    </div>
+    <div class="sc-pagination">
+        <span class="sc-pagination__stat" id="pageStat"></span>
+        <ul class="sc-pagination__pager" id="pagination"></ul>
+    </div>
+</section>
+
+<!-- 4 列紧凑无滚动编辑弹窗 -->
+<div class="modal fade" id="esFormModal" tabindex="-1">
+    <div class="modal-dialog modal-xl modal-dialog-centered">
+        <div class="ed2-shell" role="dialog" aria-modal="true">
+            <form id="esForm">
+                <input type="hidden" name="id" id="esFormId">
+                <header class="ed2-header">
+                    <div>
+                        <h3 class="ed2-title" id="esFormTitle">新增高龄补贴记录</h3>
+                        <p class="ed2-subtitle">完整适配 13 真实字段，标准与补发自动计算总额，按 (身份证 + 月份) 联合唯一</p>
+                    </div>
+                    <button type="button" class="ed2-close" data-bs-dismiss="modal" aria-label="关闭"><i class="bi bi-x-lg"></i></button>
+                </header>
+                <div class="ed2-body">
+                    <div class="ed2-section">
+                        <div class="ed2-section__title">基本身份与户籍信息</div>
+                        <div class="ed2-grid" style="grid-template-columns:repeat(4,minmax(0,1fr))">
+                            <div class="ed2-field">
+                                <label class="ed2-label" for="esName">姓名<span class="sc-field__required">*</span></label>
+                                <input type="text" class="sc-input" name="name" id="esName" required>
+                            </div>
+                            <div class="ed2-field">
+                                <label class="ed2-label" for="esIdCard">身份证号<span class="sc-field__required">*</span></label>
+                                <input type="text" class="sc-input" name="id_card" id="esIdCard" maxlength="18" required>
+                            </div>
+                            <div class="ed2-field">
+                                <label class="ed2-label" for="esGender">性别名称</label>
+                                <select class="sc-select" name="gender" id="esGender">
+                                    <option value="">自动推导</option>
+                                    <option value="男">男</option>
+                                    <option value="女">女</option>
+                                </select>
+                            </div>
+                            <div class="ed2-field">
+                                <label class="ed2-label" for="esAge">年龄</label>
+                                <input type="number" class="sc-input" name="age" id="esAge" min="60" max="130">
+                            </div>
+                            <div class="ed2-field">
+                                <label class="ed2-label" for="esPhone">联系电话（R12 加密）</label>
+                                <input type="text" class="sc-input" name="phone" id="esPhone">
+                            </div>
+                            <div class="ed2-field">
+                                <label class="ed2-label" for="esRegionCode">区划编码</label>
+                                <input type="text" class="sc-input" name="region_code" id="esRegionCode">
+                            </div>
+                            <div class="ed2-field" style="grid-column:span 2">
+                                <label class="ed2-label" for="esRegAddr">户籍地址</label>
+                                <input type="text" class="sc-input" name="registered_address" id="esRegAddr">
+                            </div>
+                            <div class="ed2-field" style="grid-column:span 4">
+                                <label class="ed2-label" for="esRegDetail">户籍详细地址</label>
+                                <input type="text" class="sc-input" name="registered_detail_address" id="esRegDetail">
+                            </div>
+                        </div>
+                    </div>
+                    <div class="ed2-section">
+                        <div class="ed2-section__title">月度发放核算</div>
+                        <div class="ed2-grid" style="grid-template-columns:repeat(4,minmax(0,1fr))">
+                            <div class="ed2-field">
+                                <label class="ed2-label" for="esMonth">补贴月份<span class="sc-field__required">*</span></label>
+                                <input type="month" class="sc-input" name="subsidy_month" id="esMonth" required>
+                            </div>
+                            <div class="ed2-field">
+                                <label class="ed2-label" for="esStd">补贴标准（元）</label>
+                                <input type="number" step="0.01" min="0" class="sc-input" name="standard_amount" id="esStd" value="0">
+                            </div>
+                            <div class="ed2-field">
+                                <label class="ed2-label" for="esReissue">补发金额（元）</label>
+                                <input type="number" step="0.01" min="0" class="sc-input" name="reissue_amount" id="esReissue" value="0">
+                            </div>
+                            <div class="ed2-field">
+                                <label class="ed2-label" for="esTotal">补贴总额（元）</label>
+                                <input type="number" step="0.01" min="0" class="sc-input" name="total_amount" id="esTotal" value="0">
+                            </div>
+                            <div class="ed2-field">
+                                <label class="ed2-label" for="esStatus">发放状态</label>
+                                <select class="sc-select" name="issue_status" id="esStatus">
+                                    {% for s in issue_statuses %}<option>{{ s }}</option>{% endfor %}
+                                </select>
+                            </div>
+                            <div class="ed2-field" style="grid-column:span 3">
+                                <label class="ed2-label" for="esRemark">备注</label>
+                                <input type="text" class="sc-input" name="remark" id="esRemark">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <footer class="ed2-footer">
+                    <button type="button" class="sc-btn sc-btn--secondary" data-bs-dismiss="modal">取消</button>
+                    <button type="submit" class="sc-btn sc-btn--primary"><i class="bi bi-check-lg"></i> 保存</button>
+                </footer>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- ADR-022 批量导入弹窗 -->
+<div class="modal fade" id="esImportModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="sc-modal pw-modal" role="dialog" aria-modal="true" aria-labelledby="esImpTitle">
+            <header class="sc-modal__header">
+                <div>
+                    <h3 class="sc-modal__title" id="esImpTitle">批量导入高龄补贴明细</h3>
+                    <p class="pw-modal__sub">适配《高龄补贴明细》13 列，按 (身份证 + 月份) 联合去重</p>
+                </div>
+                <button type="button" class="sc-icon-btn" data-bs-dismiss="modal" aria-label="关闭"><i class="bi bi-x-lg"></i></button>
+            </header>
+            <div class="sc-modal__divider"></div>
+            <div class="sc-modal__body">
+                <div class="pw-tplbar">
+                    <div class="pw-tplbar__info">
+                        <i class="bi bi-file-earmark-text" aria-hidden="true"></i>
+                        <span class="pw-tplbar__name">高龄补贴 13 列导入模板</span>
+                    </div>
+                    <a href="{{ url_for('elder_subsidy.api_template') }}" class="sc-btn sc-btn--secondary"><i class="bi bi-download"></i> 下载模板 (.xlsx)</a>
+                </div>
+                <div>
+                    <p class="pw-mode-label" id="esModeLabel">导入模式</p>
+                    <div class="pw-radios" role="radiogroup" aria-labelledby="esModeLabel">
+                        <label class="pw-radio-card">
+                            <input type="radio" name="esImportMode" value="append" checked>
+                            <span class="pw-radio-card__body">
+                                <span class="pw-radio-card__dot" aria-hidden="true"></span>
+                                <span>
+                                    <span class="pw-radio-card__title">仅新增</span>
+                                    <span class="pw-radio-card__desc">同人同月跳过，新月份直接追加</span>
+                                </span>
+                            </span>
+                        </label>
+                        <label class="pw-radio-card">
+                            <input type="radio" name="esImportMode" value="overwrite">
+                            <span class="pw-radio-card__body">
+                                <span class="pw-radio-card__dot" aria-hidden="true"></span>
+                                <span>
+                                    <span class="pw-radio-card__title">覆盖更新</span>
+                                    <span class="pw-radio-card__desc">同人同月按非空覆盖金额与状态</span>
+                                </span>
+                            </span>
+                        </label>
+                    </div>
+                </div>
+                <div>
+                    <div class="pw-file-head">
+                        <span class="pw-file-head__label" id="esImpFileLabel">明细文件<span class="sc-field__required">*</span></span>
+                    </div>
+                    <input type="file" id="esImportFile" accept=".xlsx,.xls,.xlsb,.csv,.xlsm" class="d-none">
+                    <div class="pw-drop" id="esImpDrop" role="button" tabindex="0" aria-labelledby="esImpFileLabel">
+                        <span class="pw-drop__icon"><i class="bi bi-cloud-arrow-up" aria-hidden="true"></i></span>
+                        <span class="pw-drop__title">点击选择文件，或将表格拖拽至此处</span>
+                        <span class="pw-drop__hint">支持 <b>.xlsx / .xls / .xlsb / .csv / .xlsm</b></span>
+                    </div>
+                    <div class="pw-staged d-none" id="esImpStaged">
+                        <div class="pw-staged__file">
+                            <span class="pw-staged__icon"><i class="bi bi-file-earmark-spreadsheet" aria-hidden="true"></i></span>
+                            <div class="pw-staged__info">
+                                <div class="pw-staged__name" id="esImpStagedName"></div>
+                                <div class="pw-staged__meta"><span id="esImpStagedMeta"></span><span class="sc-badge sc-badge--success">格式校验通过</span></div>
+                            </div>
+                        </div>
+                        <div class="pw-staged__ops">
+                            <button type="button" class="sc-btn sc-btn--secondary" id="esImpReselect">重新选择</button>
+                            <button type="button" class="sc-btn sc-btn--text pw-btn-danger" id="esImpRemove">移除</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="sc-modal__divider"></div>
+            <footer class="sc-modal__footer">
+                <button type="button" class="sc-btn sc-btn--secondary" data-bs-dismiss="modal">取消</button>
+                <button type="button" class="sc-btn sc-btn--primary" id="btnEsImport" disabled>开始导入</button>
+            </footer>
+        </div>
+    </div>
+</div>
+
+<!-- 清空重导弹窗（按月 / 全量双选项） -->
+<div class="modal fade" id="esClearModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="sc-modal" role="dialog" aria-modal="true">
+            <header class="sc-modal__header">
+                <h3 class="sc-modal__title">清空重导高龄补贴</h3>
+                <button type="button" class="sc-icon-btn" data-bs-dismiss="modal" aria-label="关闭"><i class="bi bi-x-lg"></i></button>
+            </header>
+            <div class="sc-modal__divider"></div>
+            <div class="sc-modal__body">
+                <div class="pw-radios" style="grid-template-columns:1fr">
+                    <label class="pw-radio-card">
+                        <input type="radio" name="esClearScope" value="month" checked>
+                        <span class="pw-radio-card__body">
+                            <span class="pw-radio-card__dot" aria-hidden="true"></span>
+                            <span>
+                                <span class="pw-radio-card__title" id="esClearMonthLbl">仅清空当前选中月份</span>
+                                <span class="pw-radio-card__desc">不影响其余历史月份的发放明细</span>
+                            </span>
+                        </span>
+                    </label>
+                    <label class="pw-radio-card">
+                        <input type="radio" name="esClearScope" value="all">
+                        <span class="pw-radio-card__body">
+                            <span class="pw-radio-card__dot" aria-hidden="true"></span>
+                            <span>
+                                <span class="pw-radio-card__title" style="color:var(--c-danger)">清空全部月份明细</span>
+                                <span class="pw-radio-card__desc">彻底清空整张高龄补贴物理表</span>
+                            </span>
+                        </span>
+                    </label>
+                </div>
+            </div>
+            <div class="sc-modal__divider"></div>
+            <footer class="sc-modal__footer">
+                <button type="button" class="sc-btn sc-btn--secondary" data-bs-dismiss="modal">取消</button>
+                <button type="button" class="sc-btn sc-btn--primary" id="btnEsClearConfirm" style="background:var(--c-danger);border-color:var(--c-danger)">确认清空</button>
+            </footer>
+        </div>
+    </div>
+</div>
+</div>
+
+<!-- 详情弹窗（d2-shell + 历月流水） -->
+<div class="modal fade" id="esDetailModal" tabindex="-1">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="d2-shell d2-shell--cards" role="dialog" aria-modal="true">
+            <header class="d2-header">
+                <div class="d2-header__main">
+                    <div class="d2-header__row1">
+                        <h2 class="d2-name" id="esDetailName">高龄补贴详情</h2>
+                        <div class="d2-tags" id="esDetailTags"></div>
+                    </div>
+                    <div class="d2-subtitle" id="esDetailSubtitle"></div>
+                </div>
+                <div class="d2-kpis" id="esDetailKpis"></div>
+                <button type="button" class="d2-close" data-bs-dismiss="modal" aria-label="关闭">
+                    <i class="bi bi-x-lg" aria-hidden="true"></i>
+                </button>
+            </header>
+            <div class="d2-risk" id="esDetailRisk" hidden></div>
+            <div class="d2-body" id="esDetailBody"></div>
+            <footer class="d2-footer">
+                <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap">
+                    <span style="font-size:12px;color:var(--c-muted)">同一老人历月记录按 (id_card_hash, subsidy_month) 独立留存</span>
+                    <label class="d2-privacy"><input type="checkbox" id="d2Privacy"><span>脱敏显示</span></label>
+                </div>
+                <div class="d2-footer__btns" id="esDetailBtns"></div>
+            </footer>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{{ url_for('static', filename='js/civil_pages.js') }}"></script>
+<script src="{{ url_for('static', filename='js/detail_v2.js') }}"></script>
+<script src="{{ url_for('static', filename='js/pages/elder_subsidy_list.js') }}"></script>
+{% endblock %}

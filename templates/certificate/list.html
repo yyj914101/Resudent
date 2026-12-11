@@ -1,0 +1,299 @@
+{% extends "base.html" %}
+{% block title %}证明开具{% endblock %}
+{% block page_title %}证明开具{% endblock %}
+{% block extra_css %}
+<link href="{{ url_for('static', filename='css/pages/workflow_shared.css') }}" rel="stylesheet">
+<link href="{{ url_for('static', filename='css/pages/certificate_v2.css') }}" rel="stylesheet">
+{% endblock %}
+{% block content %}
+<div class="cert-v2-page" id="certAppRoot"
+     data-default-unit="{{ default_unit or '石垭农村社区居民委员会' }}"
+     data-issuer="{{ (current_user.real_name or current_user.username) if current_user else '' }}">
+
+  <!-- 顶栏：v4.0 页头 + 分段切换 -->
+  <div class="sc-page-head" style="margin-bottom:14px;">
+    <div>
+      <h1 class="sc-page-head__title">证明开具</h1>
+      <div class="sc-page-head__sub">选常用证明或直接拖入 Word · 搜居民自动填 · 点哪改哪 · 一步出号下载</div>
+    </div>
+    <div class="cert-seg-tabs" role="tablist">
+      <button type="button" class="cert-seg-btn is-active" id="tabIssueBtn" role="tab" aria-selected="true">开具证明</button>
+      <button type="button" class="cert-seg-btn" id="tabLedgerBtn" role="tab" aria-selected="false">
+        开具台账 <span class="cert-seg-cnt" id="ledgerCount">0</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- 视图 1：极简开具工作台 -->
+  <section id="viewIssue" class="cert-workbench">
+    <!-- 左栏：拖入临时 Word + 常用证明 -->
+    <aside class="cert-sider-card">
+      <div class="cert-dropzone" id="wordDropzone" title="点击选择 .docx 或直接拖入">
+        <input type="file" id="docxFileInput" accept=".docx" class="hidden">
+        <div class="cert-dropzone__title">拖入 Word 证明直接开</div>
+        <div class="cert-dropzone__hint">不用提前建模板 · 拖进来改两句就能出编号下载</div>
+        <button type="button" class="cert-btn cert-btn--secondary cert-btn--sm" id="btnPickDocx">选择电脑里的 .docx 文件</button>
+      </div>
+
+      <div class="cert-sider-head">
+        <span>常用证明（<span id="tplTotalLabel">0 份</span>）</span>
+        <button type="button" class="cert-btn cert-btn--secondary cert-btn--sm" id="btnNewTemplate">+ 新建模板</button>
+      </div>
+      <input type="text" class="cert-input" id="tplSearchInput" placeholder="搜索证明名称…">
+      <div class="cert-tpl-list" id="tplList">
+        <div style="text-align:center;color:var(--c-muted);padding:18px 0;font-size:12.5px">正在加载常用证明…</div>
+      </div>
+    </aside>
+
+    <!-- 右栏：三步直出 A4 画布 -->
+    <section class="cert-canvas-card">
+      <!-- 顶部速填条 -->
+      <div class="cert-quick-bar">
+        <span class="cert-step-badge">1</span>
+        <div class="cert-resident-picker">
+          <input type="text" class="cert-input" id="residentSearchInput"
+                 placeholder="搜居民姓名 / 身份证号自动填入（也可不选直接手改）" autocomplete="off">
+          <div class="cert-resident-dropdown hidden" id="residentDropdown"></div>
+        </div>
+        <span class="cert-step-badge">2</span>
+        <div class="cert-purpose-wrap">
+          <input type="text" class="cert-input" id="purposeInput" placeholder="申请用途（如：办理入学、医保报销）">
+        </div>
+        <div class="cert-copies-wrap">
+          <span>份数</span>
+          <select id="copiesSelect">
+            <option value="1">1 份</option>
+            <option value="2">2 份</option>
+            <option value="3">3 份</option>
+          </select>
+        </div>
+        <button type="button" class="cert-btn cert-btn--ghost cert-btn--sm" id="btnToggleFormat">排版工具 ▾</button>
+        <button type="button" class="cert-btn cert-btn--ghost cert-btn--sm" id="btnTogglePageSet">页面设置 ▾</button>
+      </div>
+
+      <!-- 完整富文本排版工具条（默认折叠，点「排版工具」或「+ 新建模板」展开） -->
+      <div class="cert-format-bar hidden" id="formatBar" role="toolbar" aria-label="公文排版工具条">
+        <button type="button" class="cert-rt-btn" data-command="undo" title="撤销">↺</button>
+        <button type="button" class="cert-rt-btn" data-command="redo" title="重做">↻</button>
+        <span class="cert-rt-sep"></span>
+        <select class="cert-rt-select" id="rtBlockSel" data-cs-inline title="段落样式">
+          <option value="P">正文</option>
+          <option value="H2">大标题</option>
+          <option value="H3">小标题</option>
+        </select>
+        <select class="cert-rt-select" id="rtFontSel" data-cs-inline title="字体">
+          <option value="仿宋_GB2312">仿宋_GB2312</option>
+          <option value="宋体">宋体</option>
+          <option value="黑体">黑体</option>
+          <option value="楷体_GB2312">楷体_GB2312</option>
+        </select>
+        <select class="cert-rt-select" id="rtSizeSel" data-cs-inline title="字号">
+          <option value="22">二号 (22磅)</option>
+          <option value="16" selected>三号 (16磅)</option>
+          <option value="14">四号 (14磅)</option>
+          <option value="12">小四 (12磅)</option>
+          <option value="10.5">五号 (10.5磅)</option>
+        </select>
+        <button type="button" class="cert-rt-btn" data-command="bold" title="加粗"><strong>B</strong></button>
+        <button type="button" class="cert-rt-btn" data-command="italic" title="斜体"><em>I</em></button>
+        <button type="button" class="cert-rt-btn" data-command="underline" title="下划线"><u>U</u></button>
+        <input type="color" class="cert-rt-color" id="rtColorInput" value="#111111" title="文字颜色">
+        <span class="cert-rt-sep"></span>
+        <button type="button" class="cert-rt-btn" data-command="justifyLeft" title="左对齐">左</button>
+        <button type="button" class="cert-rt-btn" data-command="justifyCenter" title="居中对齐">中</button>
+        <button type="button" class="cert-rt-btn" data-command="justifyRight" title="右对齐">右</button>
+        <button type="button" class="cert-rt-btn" data-command="justifyFull" title="两端对齐">齐</button>
+        <span class="cert-rt-sep"></span>
+        <button type="button" class="cert-rt-btn" data-command="indent" title="增加缩进">⇥</button>
+        <button type="button" class="cert-rt-btn" data-command="outdent" title="减少缩进">⇤</button>
+        <button type="button" class="cert-rt-btn" data-command="insertUnorderedList" title="项目符号">☰</button>
+        <button type="button" class="cert-rt-btn" data-command="removeFormat" title="清除格式">⌫</button>
+      </div>
+
+      <!-- 新建/编辑模板专属变量快捷插入条 -->
+      <div class="cert-var-bar hidden" id="varBar">
+        <strong>插入变量：</strong>
+        <button type="button" class="cert-var-chip" data-var="{{姓名}}">+ 姓名</button>
+        <button type="button" class="cert-var-chip" data-var="{{性别}}">+ 性别</button>
+        <button type="button" class="cert-var-chip" data-var="{{身份证号}}">+ 身份证号</button>
+        <button type="button" class="cert-var-chip" data-var="{{村组}}">+ 村组</button>
+        <button type="button" class="cert-var-chip" data-var="{{现住址}}">+ 现住址</button>
+        <button type="button" class="cert-var-chip" data-var="{{联系电话}}">+ 联系电话</button>
+        <button type="button" class="cert-var-chip" data-var="{{申请用途}}">+ 申请用途</button>
+        <button type="button" class="cert-var-chip" data-var="{{证明编号}}">+ 证明编号</button>
+        <span style="margin-left:auto;color:var(--c-muted)">模板名称：</span>
+        <input type="text" class="cert-input" id="designTplName" placeholder="如：宅基地情况证明" style="width:170px;height:28px;">
+        <input type="text" class="cert-input" id="designCertType" placeholder="类别（如：居住证明）" value="自定义证明" style="width:120px;height:28px;">
+      </div>
+
+      <!-- 临时 Word / 复刻 / 新建模板提示条 -->
+      <div class="cert-adhoc-banner hidden" id="adhocBanner">
+        <span id="adhocBannerText">当前为临时拖入的 Word 证明：直接改完即可出号下载，不会弄乱常用列表。</span>
+        <button type="button" class="cert-btn cert-btn--secondary cert-btn--sm" id="btnExitAdhoc">返回常用证明</button>
+      </div>
+
+      <!-- A4 画布 + 可展开的官方「页面设置」侧栏 -->
+      <div class="cert-canvas-workspace">
+        <div class="cert-paper-stage">
+          <article class="cert-a4-sheet cert-paper" id="a4Sheet">
+            <div class="cert-a4-tip">所见即所得 · 点纸上任意文字直接改</div>
+            <div class="cert-a4-serial"><span>证明编号：<strong id="previewSerial">开具后自动生成</strong></span></div>
+            <div class="cert-a4-body" id="docBody" contenteditable="true"></div>
+          </article>
+        </div>
+
+        <aside class="cert-page-settings-panel hidden" id="pageSettingsPanel" aria-label="页面设置">
+          <div class="cert-ps-head">
+            <strong>页面设置</strong>
+            <button type="button" class="cert-btn cert-btn--secondary cert-btn--sm" id="btnOfficialDefault">公文默认</button>
+          </div>
+          <div class="cert-ps-field">
+            <label for="psOrientation">纸张方向</label>
+            <select class="cert-input" id="psOrientation">
+              <option value="portrait" selected>A4纵向</option>
+              <option value="landscape">A4横向</option>
+            </select>
+          </div>
+          <div class="cert-ps-field">
+            <label for="psFontFamily">默认字体</label>
+            <select class="cert-input" id="psFontFamily">
+              <option value="仿宋_GB2312" selected>仿宋_GB2312</option>
+              <option value="宋体">宋体</option>
+              <option value="黑体">黑体</option>
+              <option value="楷体_GB2312">楷体_GB2312</option>
+            </select>
+          </div>
+          <div class="cert-ps-grid-2">
+            <div class="cert-ps-field">
+              <label for="psFontSize">默认字号（磅）</label>
+              <input type="number" class="cert-input" id="psFontSize" value="{{ default_page_settings.font_size|default(16) }}" min="10" max="28" step="0.5">
+            </div>
+            <div class="cert-ps-field">
+              <label for="psLineHeight">默认行距（倍）</label>
+              <input type="number" class="cert-input" id="psLineHeight" value="{{ default_page_settings.line_height|default(1.75) }}" min="1" max="3" step="0.05">
+            </div>
+          </div>
+          <div class="cert-ps-grid-2">
+            <div class="cert-ps-field">
+              <label for="psMarginTop">上边距 (mm)</label>
+              <input type="number" class="cert-input" id="psMarginTop" value="{{ default_page_settings.margin_top|default(37) }}" min="5" max="60">
+            </div>
+            <div class="cert-ps-field">
+              <label for="psMarginBottom">下边距 (mm)</label>
+              <input type="number" class="cert-input" id="psMarginBottom" value="{{ default_page_settings.margin_bottom|default(35) }}" min="5" max="60">
+            </div>
+          </div>
+          <div class="cert-ps-grid-2">
+            <div class="cert-ps-field">
+              <label for="psMarginLeft">左边距 (mm)</label>
+              <input type="number" class="cert-input" id="psMarginLeft" value="{{ default_page_settings.margin_left|default(28) }}" min="5" max="60">
+            </div>
+            <div class="cert-ps-field">
+              <label for="psMarginRight">右边距 (mm)</label>
+              <input type="number" class="cert-input" id="psMarginRight" value="{{ default_page_settings.margin_right|default(26) }}" min="5" max="60">
+            </div>
+          </div>
+        </aside>
+      </div>
+
+      <!-- 底部唯一大按钮 -->
+      <div class="cert-action-footer">
+        <label class="cert-save-tpl-opt hidden" id="saveTplWrap">
+          <input type="checkbox" id="chkSaveAsTpl">
+          <span>下次还要用，顺便存为常用模板</span>
+          <input type="text" class="cert-input hidden" id="newTplNameInput" placeholder="给常用模板起个名" style="width:180px;height:30px;">
+        </label>
+        <div class="cert-footer-right">
+          <button type="button" class="cert-btn cert-btn--secondary" id="btnResetCanvas">恢复默认文案</button>
+          <button type="button" class="cert-btn cert-btn--secondary" id="btnPrintCurrentCert"><i class="bi bi-printer"></i> 直接打印 (A4)</button>
+          <button type="button" class="cert-btn cert-btn--primary cert-btn--primary-lg hidden" id="btnSaveDesignedTpl">
+            保存至常用证明
+          </button>
+          <button type="button" class="cert-btn cert-btn--primary cert-btn--primary-lg" id="btnIssueAndDownload">
+            <span>3</span> 开具并下载 Word
+          </button>
+        </div>
+      </div>
+    </section>
+  </section>
+
+  <!-- 视图 2：开具台账（照着再开一份 / 重下原件 / 作废） -->
+  <section id="viewLedger" class="cert-ledger-card hidden">
+    <div class="cert-ledger-toolbar">
+      <input type="text" class="cert-input" id="ledgerSearch" placeholder="按证明编号 / 居民姓名 / 证明名称搜索…" style="max-width:280px;">
+      <select class="cert-input" id="ledgerStatusFilter" style="max-width:130px;">
+        <option value="">全部状态</option>
+        <option value="issued">已开具</option>
+        <option value="void">已作废</option>
+      </select>
+      <span style="margin-left:auto;font-size:12.5px;color:var(--c-muted)">
+        提示：点「照着再开一份」可直接复用上次改好的格式换人再开，2 步搞定
+      </span>
+    </div>
+    <div class="cert-table-wrap sc-table-wrap">
+      <table class="cert-sc-table">
+        <thead>
+          <tr>
+            <th>证明编号</th>
+            <th>证明名称</th>
+            <th>居民姓名</th>
+            <th>身份证号（脱敏）</th>
+            <th>申请用途</th>
+            <th>开具时间</th>
+            <th>状态</th>
+            <th style="text-align:right">操作</th>
+          </tr>
+        </thead>
+        <tbody id="ledgerTbody">
+          <tr><td colspan="8" style="text-align:center;padding:28px;color:var(--c-muted)">正在加载台账…</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="cert-ledger-foot">
+      <span id="ledgerSummary">共 0 条记录</span>
+      <div id="ledgerPagination" style="display:flex;gap:6px;"></div>
+    </div>
+  </section>
+
+  <!-- 作废弹窗 -->
+  <div class="cert-modal-mask hidden" id="voidModal">
+    <div class="cert-modal-box" role="dialog" aria-modal="true" aria-labelledby="voidModalTitle">
+      <div class="cert-modal-head">
+        <h3 id="voidModalTitle">作废证明记录</h3>
+        <button type="button" class="cert-btn cert-btn--ghost cert-btn--sm" id="btnCloseVoid">✕</button>
+      </div>
+      <div class="cert-modal-body">
+        <p style="margin:0 0 10px;font-size:13px;color:var(--c-ink-3)">
+          即将作废编号 <strong id="voidSerialLabel" class="cert-mono"></strong>，作废后将保留审计留痕且不可恢复。
+        </p>
+        <input type="text" class="cert-input" id="voidReasonInput" placeholder="请填写作废原因（如：居民信息核对有误需重开）">
+      </div>
+      <div class="cert-modal-foot">
+        <button type="button" class="cert-btn cert-btn--secondary" id="btnCancelVoid">取消</button>
+        <button type="button" class="cert-btn cert-btn--primary" id="btnConfirmVoid">确认作废</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 历史定稿预览弹窗 -->
+  <div class="cert-modal-mask hidden" id="snapshotModal">
+    <div class="cert-modal-box cert-modal-box--lg" role="dialog" aria-modal="true" aria-labelledby="snapshotModalTitle">
+      <div class="cert-modal-head">
+        <h3 id="snapshotModalTitle">历史定稿原件（不可篡改存档）</h3>
+        <button type="button" class="cert-btn cert-btn--ghost cert-btn--sm" id="btnCloseSnapshot">✕</button>
+      </div>
+      <div class="cert-modal-body" style="background:#EFEFEF;">
+        <div class="cert-a4-sheet cert-paper" id="snapshotPaper" style="margin:0 auto;padding:34px 40px;"></div>
+      </div>
+      <div class="cert-modal-foot">
+        <button type="button" class="cert-btn cert-btn--secondary" id="btnCloseSnapshot2">关闭</button>
+        <button type="button" class="cert-btn cert-btn--secondary" id="btnPrintSnapshotCert"><i class="bi bi-printer"></i> 直接打印此原件</button>
+        <button type="button" class="cert-btn cert-btn--primary" id="btnDownloadSnapshot">下载此历史定稿 Word</button>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block extra_js %}
+<script src="{{ url_for('static', filename='js/certificate_v2.js') }}"></script>
+{% endblock %}

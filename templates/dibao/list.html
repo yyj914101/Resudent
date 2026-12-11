@@ -1,0 +1,227 @@
+{% extends "base.html" %}
+{% from 'components/_macros/civil_shell.html' import page_head, civil_tabs, col_picker, toolbar_actions %}
+{% block title %}低保人员查询 - 村级村务综合管理系统{% endblock %}
+{% block page_title %}低保人员查询{% endblock %}
+{% block extra_css %}
+    <link href="{{ url_for('static', filename='css/pages/import_modal_v2.css') }}" rel="stylesheet">
+<link href="{{ url_for('static', filename='css/pages/civil_pages.css') }}" rel="stylesheet">
+{% endblock %}
+{% block content %}
+<div class="sc-civil-page">
+{# 075 RC-06：副标题统一为样图口径（村名走 village_name 设置项，未配置回退不带村名） #}
+{% set civil_subtitle = (village_name ~ ' · ' if village_name else '') ~ '10 类民政对象 · 在册 ' ~ (civil_headcount or 0) ~ ' 人' %}
+{% call page_head('低保人员查询', civil_subtitle) %}
+    <button type="button" class="sc-btn sc-btn--primary" onclick="openAdd()"><i class="bi bi-plus"></i> 新增低保对象</button>
+    <button type="button" class="sc-btn sc-btn--secondary" onclick="exportData()"><i class="bi bi-download"></i> 导出名单</button>
+    <button type="button" class="sc-btn sc-btn--secondary" onclick="$('#importModal').modal('show')"><i class="bi bi-upload"></i> 批量导入</button>
+    <button type="button" class="sc-btn sc-btn--secondary" id="btnDibaoClear" onclick="clearDibaoAll()" style="color:var(--c-danger)"><i class="bi bi-trash3"></i> 清空重导</button>
+{% endcall %}
+{{ civil_tabs('dibao') }}
+
+{# 076 RC-09（Q5/DoD ④-8）：移除样图（v3-01）没有的「低保户数/人数」统计卡；
+   工具栏右侧「共 N 人」计数（074 RC-07）已承载在册口径 #}
+
+{# 067 表格层换壳：sc-card 单卡（工具条 + sc-table + sc-pagination），组件真源 components.css（R-061-C2） #}
+<div class="d-flex align-items-center gap-2 mb-3" id="dibaoViewTabs" role="tablist">
+    <button type="button" class="sc-btn sc-btn--primary" data-db-tab="ledger">低保台账（23列）</button>
+    <button type="button" class="sc-btn sc-btn--secondary" data-db-tab="word">低保审批表与资料（Word） <span class="sc-badge" id="cntDibaoWordTab" style="margin-left:4px">0</span></button>
+</div>
+<section class="sc-card" id="dibaoLedgerSection">
+    <div class="sc-toolbar">
+        <input type="text" class="sc-input" id="searchName" placeholder="姓名/户主" style="width:140px">
+        <input type="text" class="sc-input" id="searchIdCard" placeholder="身份证号" style="width:170px">
+        <select class="sc-select" id="searchType" style="width:150px">
+            <option value="">全部救助类别</option>
+        </select>
+        <select class="sc-select" id="searchSupport" style="width:150px">
+            <option value="">全部保障状态</option>
+            <option>已认定</option>
+            <option>复审中</option>
+            <option>待核实</option>
+        </select>
+        <button type="button" class="sc-btn sc-btn--primary" onclick="loadList(1)"><i class="bi bi-search"></i> 查询</button>
+        {{ toolbar_actions() }}
+    </div>
+    {{ col_picker('dibao', '成员姓名|成员身份证号|家庭编号/地区|性别/年龄|户主姓名|户主身份证号|是否户主|家庭关系|申请/救助类别|分类施保|保障人口|保障金额|施保金额|个人月收入|联系电话|健康/残疾/重病|参保类型|开户人/银行|银行账号|居住地址|始发年月|保障状态|操作') }}
+    <div class="sc-table-wrap sc-dibao-freeze-wrap">
+        <table class="sc-table sc-dibao-freeze-table" id="dibaoTable">
+            <thead class="sc-table__head">
+                <tr>
+                    <th class="sc-table__th db-fl-0">成员姓名</th>
+                    <th class="sc-table__th db-fl-1">成员身份证号</th>
+                    <th class="sc-table__th">家庭编号/地区</th>
+                    <th class="sc-table__th">性别/年龄</th>
+                    <th class="sc-table__th">户主姓名</th>
+                    <th class="sc-table__th">户主身份证号</th>
+                    <th class="sc-table__th sc-table__th--center">是否户主</th>
+                    <th class="sc-table__th">家庭关系</th>
+                    <th class="sc-table__th sc-table__th--center">申请/救助类别</th>
+                    <th class="sc-table__th">分类施保</th>
+                    <th class="sc-table__th sc-table__th--center">保障人口</th>
+                    <th class="sc-table__th sc-table__th--center">保障金额</th>
+                    <th class="sc-table__th sc-table__th--center">施保金额</th>
+                    <th class="sc-table__th sc-table__th--center">个人月收入</th>
+                    <th class="sc-table__th">联系电话</th>
+                    <th class="sc-table__th">健康/残疾/重病</th>
+                    <th class="sc-table__th">参保类型</th>
+                    <th class="sc-table__th">开户人/银行</th>
+                    <th class="sc-table__th">银行账号</th>
+                    <th class="sc-table__th">居住地址</th>
+                    <th class="sc-table__th">始发年月</th>
+                    <th class="sc-table__th">保障状态</th>
+                    <th class="sc-table__th">操作</th>
+                </tr>
+            </thead>
+            <tbody id="dibaoBody"></tbody>
+        </table>
+    </div>
+    <div class="sc-pagination">
+        <span class="sc-pagination__stat" id="pageStat"></span>
+        <ul class="sc-pagination__pager" id="pagination"></ul>
+    </div>
+</section>
+
+{# 188C：低保查询就近挂载 Word 审批表与资料专区（module_key=dibao，原地抽屉回填） #}
+<section class="sc-card" id="dibaoWordSection" style="margin-top:0;display:none" aria-label="低保审批表与办事指南">
+    <div style="display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-bottom:1px solid var(--c-line-2)">
+        <div>
+            <strong style="font-size:14px;color:var(--c-ink)">低保审批表与资料（Word 通用引擎）</strong>
+            <span style="font-size:12px;color:var(--c-muted);margin-left:8px">就近管理低保申请表、复审公示表与办事指南，支持原地一键回填居民与低保档案</span>
+        </div>
+        <span class="sc-badge" id="cntDibaoWord">0 份</span>
+    </div>
+    <div id="dibaoWordDocsMount"></div>
+</section>
+
+<!-- Import Modal -->
+<div class="modal fade" id="importModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="sc-modal pw-modal" role="dialog" aria-modal="true" aria-labelledby="importModalTitle">
+            <header class="sc-modal__header">
+                <div>
+                    <h3 class="sc-modal__title" id="importModalTitle">批量导入低保</h3>
+                    <p class="pw-modal__sub">支持标准低保名单 Excel 模板上传，按身份证自动关联居民信息</p>
+                </div>
+                <button type="button" class="sc-icon-btn" data-bs-dismiss="modal" aria-label="关闭"><i class="bi bi-x-lg"></i></button>
+            </header>
+            <div class="sc-modal__divider"></div>
+            <div class="sc-modal__body">
+                <div class="pw-tplbar">
+                    <div class="pw-tplbar__info">
+                        <i class="bi bi-file-earmark-text" aria-hidden="true"></i>
+                        <span class="pw-tplbar__name">低保名单导入模板</span>
+                    </div>
+                    <a href="/dibao/api/template" class="sc-btn sc-btn--secondary"><i class="bi bi-download"></i> 下载导入模板 (.xlsx)</a>
+                </div>
+
+                <div>
+                    <p class="pw-mode-label" id="dibaoModeLabel">导入模式</p>
+                    <div class="pw-radios" role="radiogroup" aria-labelledby="dibaoModeLabel">
+                        <label class="pw-radio-card">
+                            <input type="radio" name="importMode" value="append" checked>
+                            <span class="pw-radio-card__body">
+                                <span class="pw-radio-card__dot" aria-hidden="true"></span>
+                                <span>
+                                    <span class="pw-radio-card__title">仅新增</span>
+                                    <span class="pw-radio-card__desc">重复身份证号自动跳过，仅录入新档案</span>
+                                </span>
+                            </span>
+                        </label>
+                        <label class="pw-radio-card">
+                            <input type="radio" name="importMode" value="overwrite">
+                            <span class="pw-radio-card__body">
+                                <span class="pw-radio-card__dot" aria-hidden="true"></span>
+                                <span>
+                                    <span class="pw-radio-card__title">覆盖更新</span>
+                                    <span class="pw-radio-card__desc">重复身份证号用表格最新信息覆盖原有档案</span>
+                                </span>
+                            </span>
+                        </label>
+                    </div>
+                </div>
+
+                <div>
+                    <div class="pw-file-head">
+                        <span class="pw-file-head__label" id="dibaoImpFileLabel">名单文件<span class="sc-field__required">*</span></span>
+                    </div>
+                    <input type="file" id="importFile" accept=".xlsx,.xls,.xlsb,.csv,.xlsm" class="d-none">
+                    <div class="pw-drop" id="dibaoImpDrop" role="button" tabindex="0" aria-labelledby="dibaoImpFileLabel">
+                        <span class="pw-drop__icon"><i class="bi bi-cloud-arrow-up" aria-hidden="true"></i></span>
+                        <span class="pw-drop__title">点击选择文件，或将 Excel 文件拖拽至此处投放</span>
+                        <span class="pw-drop__hint">支持 <b>.xlsx / .xls / .csv</b>，支持多工作表（Sheet）勾选导入</span>
+                    </div>
+                    <div class="pw-staged d-none" id="dibaoImpStaged">
+                        <div class="pw-staged__file">
+                            <span class="pw-staged__icon"><i class="bi bi-file-earmark-spreadsheet" aria-hidden="true"></i></span>
+                            <div class="pw-staged__info">
+                                <div class="pw-staged__name" id="dibaoImpStagedName"></div>
+                                <div class="pw-staged__meta"><span id="dibaoImpStagedMeta"></span><span class="sc-badge sc-badge--success">格式校验通过</span></div>
+                            </div>
+                        </div>
+                        <div class="pw-staged__ops">
+                            <button type="button" class="sc-btn sc-btn--secondary" id="dibaoImpReselect">重新选择</button>
+                            <button type="button" class="sc-btn sc-btn--text pw-btn-danger" id="dibaoImpRemove">移除</button>
+                        </div>
+                    </div>
+                </div>
+                <div id="dibaoSheetBox" class="dibao-sheet-box d-none">
+                    <div class="dibao-sheet-box__head">
+                        <span id="dibaoSheetTitle">检测到多个工作表，请勾选需要导入的 Sheet</span>
+                        <button type="button" class="sc-btn sc-btn--text" id="dibaoSheetToggleAll" style="padding:0;height:auto;font-size:12px">全选/反选</button>
+                    </div>
+                    <div id="dibaoSheetList" class="dibao-sheet-list"></div>
+                </div>
+                <div id="importResult" class="small"></div>
+            </div>
+            <div class="sc-modal__divider"></div>
+            <footer class="sc-modal__footer">
+                <button type="button" class="sc-btn sc-btn--secondary" data-bs-dismiss="modal">取消</button>
+                <button type="button" class="sc-btn sc-btn--primary" id="impSubmit" onclick="doImport()" disabled>开始导入</button>
+            </footer>
+        </div>
+    </div>
+</div>
+
+{% include "dibao/detail_modal.html" %}
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{{ url_for('static', filename='js/civil_pages.js') }}"></script>
+<script src="{{ url_for('static', filename='js/pages/dibao_list.js') }}"></script>
+<script src="{{ url_for('static', filename='js/pages/module_word_docs.js') }}"></script>
+<script>
+if (window.initModuleWordDocs) {
+    window.initModuleWordDocs({
+        containerId: 'dibaoWordDocsMount',
+        moduleKey: 'dibao',
+        moduleLabel: '低保查询',
+        categories: ['低保申请', '复审公示', '办事指南'],
+        onCount: function (n) { var el = document.getElementById('cntDibaoWord'); if (el) el.textContent = n + ' 份'; }
+    });
+}
+(function(){
+  var tabs = document.querySelectorAll('#dibaoViewTabs [data-db-tab]');
+  var ledger = document.getElementById('dibaoLedgerSection');
+  var word = document.getElementById('dibaoWordSection');
+  tabs.forEach(function(btn){
+    btn.addEventListener('click', function(){
+      var k = this.getAttribute('data-db-tab');
+      tabs.forEach(function(b){
+        var on = b.getAttribute('data-db-tab') === k;
+        b.classList.toggle('sc-btn--primary', on);
+        b.classList.toggle('sc-btn--secondary', !on);
+      });
+      if (ledger) ledger.style.display = (k === 'ledger') ? '' : 'none';
+      if (word) word.style.display = (k === 'word') ? '' : 'none';
+    });
+  });
+  var cntEl = document.getElementById('cntDibaoWord');
+  var tabCnt = document.getElementById('cntDibaoWordTab');
+  if (cntEl && tabCnt && window.MutationObserver) {
+    new MutationObserver(function(){ tabCnt.textContent = (cntEl.textContent || '0').replace(/[^0-9]/g, '') || '0'; })
+      .observe(cntEl, { childList: true, characterData: true, subtree: true });
+  }
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% from 'components/_macros/module_tabs.html' import module_tabs %}
+{% block title %}综治 Word 表单中心{% endblock %}
+{% block page_title %}{% endblock %}
+{% block extra_css %}
+<link href="{{ url_for('static', filename='css/pages/adr022_modules.css') }}" rel="stylesheet">
+{% endblock %}
+
+{% block content %}
+{{ module_tabs('governance', 'word-forms') }}
+
+<header class="sc-page-head">
+    <div class="sc-page-head__title">
+        <h2 class="sc-page-head__name">综治 Word 表单中心</h2>
+        <p class="sc-page-head__meta">独立管理矛盾调解、信访维稳、稳控帮教、道交安全常用 .docx 模板 · 支持居民信息一键回填与 A4 导出打印</p>
+    </div>
+    <div class="sc-page-head__actions">
+        <button type="button" class="sc-btn sc-btn--primary" id="btnGovWordUploadTop">
+            <i class="bi bi-file-earmark-word"></i> 上传综治 .docx 模板
+        </button>
+    </div>
+</header>
+
+<section class="sc-card" aria-label="综治管理独立Word表单">
+    <div id="govWordDocsMount"></div>
+</section>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{{ url_for('static', filename='js/pages/module_word_docs.js') }}"></script>
+<script>
+if (window.initModuleWordDocs) {
+    window.initModuleWordDocs({
+        containerId: 'govWordDocsMount',
+        moduleKey: 'governance',
+        moduleLabel: '综治',
+        categories: ['矛盾调解', '信访维稳', '稳控帮教', '道交安全'],
+        uploadTriggerSelector: '#btnGovWordUploadTop'
+    });
+}
+</script>
+{% endblock %}

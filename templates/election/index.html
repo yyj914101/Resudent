@@ -1,0 +1,275 @@
+{% extends "base.html" %}
+{% from 'components/_macros/module_tabs.html' import module_tabs %}
+{% block title %}选举管理 - 村级村务综合管理系统{% endblock %}
+{% block page_title %}{% endblock %}
+{% block extra_css %}
+<link href="{{ url_for('static', filename='css/pages/election_index.css') }}" rel="stylesheet">
+{% endblock %}
+{% block content %}
+{%- set _mt = module_tabs('election', 'index') -%}{%- if _mt %}{{ _mt }}{% endif -%}
+
+<header class="sc-page-head">
+    <div class="sc-page-head__title">
+        <h2 class="sc-page-head__name">选举管理</h2>
+        <p class="sc-page-head__meta">统一换届工作台：7.1 妇联换届 + 7.3 残协考察站内直导、换届 Word 公文及原有届次/选民管理</p>
+    </div>
+    <div class="sc-page-head__actions">
+        <a class="sc-btn sc-btn--secondary" id="elWorkbenchBtn" href="{{ workbench_url or '/dynatable/' }}"><i class="bi bi-grid-1x2"></i> 进入换届台账工作台</a>
+        <button type="button" class="sc-btn sc-btn--primary" onclick="openRoundModal()"><i class="bi bi-plus-lg"></i> 新增届次</button>
+    </div>
+</header>
+
+<section class="el-stat-strip" aria-label="选举管理概览">
+    <div class="el-stat">
+        <span class="el-stat__label">7.1 妇联换届名册</span>
+        <span class="el-stat__value" id="elKpiFlSummary">0 / 0 / 0</span>
+        <span class="el-stat__sub">妇女代表 · 执委候选 · 班子统计</span>
+    </div>
+    <div class="el-stat">
+        <span class="el-stat__label">7.3 残协代表考察</span>
+        <span class="el-stat__value" id="elKpiCxCnt">0 人</span>
+        <span class="el-stat__sub">身份证号 R12 自动加密脱敏</span>
+    </div>
+    <div class="el-stat">
+        <span class="el-stat__label">换届 Word 公文</span>
+        <span class="el-stat__value" id="elKpiWordCnt">0 份</span>
+        <span class="el-stat__sub">换届资料 · 可查看、修改、导出</span>
+    </div>
+    <div class="el-stat">
+        <span class="el-stat__label">原有届次状态机</span>
+        <span class="el-stat__value" id="elKpiRoundsCnt">0 届</span>
+        <span class="el-stat__sub">届次 / 选民名册 / 附件区完整保留</span>
+    </div>
+</section>
+
+<div id="elExtWorkspace">
+    <nav class="el-tabs" role="tablist" aria-label="选举管理分栏">
+        <button type="button" class="el-tab is-active" data-el-ext-tab="fl">7.1 妇联换届名册与统计 <span class="el-tab__cnt" id="elTabFlCnt">0</span></button>
+        <button type="button" class="el-tab" data-el-ext-tab="cx">7.3 残协代表考察名单 <span class="el-tab__cnt" id="elTabCxCnt">0</span></button>
+        <button type="button" class="el-tab" data-el-ext-tab="word">换届公文与公示（Word） <span class="el-tab__cnt" id="elTabWordCnt">0</span></button>
+        <button type="button" class="el-tab" data-el-ext-tab="rounds">原有届次与选民管理 <span class="el-tab__cnt" id="elTabRoundsCnt">0</span></button>
+    </nav>
+
+    <!-- 7.1 妇联换届（3 子表切换） -->
+    <section class="sc-card" data-el-ext-panel="fl">
+        <div class="sc-toolbar" style="justify-content:space-between;flex-wrap:wrap;gap:8px">
+            <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
+                <button type="button" class="sc-btn sc-btn--primary" id="elFlSubReps">7-3 妇女代表明细表（0）</button>
+                <button type="button" class="sc-btn sc-btn--secondary" id="elFlSubCand">7-2 执委候选人花名册（0）</button>
+                <button type="button" class="sc-btn sc-btn--secondary" id="elFlSubComm">14 换届班子统计（0）</button>
+                <input type="text" class="sc-input" id="elFlSearch" placeholder="搜姓名 / 职务 / 党派..." style="width:180px">
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+                <button type="button" class="sc-btn sc-btn--secondary" id="elFlClearBtn">清空当前子表</button>
+                <label class="sc-btn sc-btn--primary" style="position:relative;overflow:hidden;cursor:pointer;white-space:nowrap">
+                    <i class="bi bi-upload"></i> 站内直导 (.xlsx)
+                    <input type="file" id="elFlUploadInput" accept=".xlsx,.xls,.xlsb,.csv,.xlsm" style="position:absolute;inset:0;opacity:0;cursor:pointer;">
+                </label>
+            </div>
+        </div>
+        <div class="sc-table-wrap">
+            <table class="sc-table">
+                <thead class="sc-table__head" id="elFlThead"></thead>
+                <tbody id="elFlTbody"></tbody>
+            </table>
+        </div>
+        <div class="sc-pagination">
+            <span class="sc-pagination__stat" id="elFlPageStat"></span>
+            <ul class="sc-pagination__pager" id="elFlPagination"></ul>
+        </div>
+    </section>
+
+    <!-- 7.3 残协代表考察 -->
+    <section class="sc-card" data-el-ext-panel="cx" style="display:none">
+        <div class="sc-toolbar" style="justify-content:space-between;flex-wrap:wrap;gap:8px">
+            <input type="text" class="sc-input" id="elCxSearch" placeholder="搜姓名 / 考察情况 / 备注类别..." style="width:240px">
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+                <button type="button" class="sc-btn sc-btn--secondary" id="elCxClearBtn">清空重导</button>
+                <label class="sc-btn sc-btn--primary" style="position:relative;overflow:hidden;cursor:pointer;white-space:nowrap">
+                    <i class="bi bi-upload"></i> 站内直导残协考察表 (.xlsx)
+                    <input type="file" id="elCxUploadInput" accept=".xlsx,.xls,.xlsb,.csv,.xlsm" style="position:absolute;inset:0;opacity:0;cursor:pointer;">
+                </label>
+            </div>
+        </div>
+        <div class="sc-table-wrap">
+            <table class="sc-table">
+                <thead class="sc-table__head" id="elCxThead"></thead>
+                <tbody id="elCxTbody"></tbody>
+            </table>
+        </div>
+        <div class="sc-pagination">
+            <span class="sc-pagination__stat" id="elCxPageStat"></span>
+            <ul class="sc-pagination__pager" id="elCxPagination"></ul>
+        </div>
+    </section>
+
+    <!-- 换届 Word 公文 -->
+    <section class="sc-card" data-el-ext-panel="word" style="display:none">
+        <div class="sc-toolbar" style="justify-content:space-between;flex-wrap:wrap;gap:8px">
+            <span class="sc-page-head__meta mb-0" style="font-size:12px">直接上传换届公示、审查名单、征求意见函 Word 文件（.docx），点开就能在线改字并导出打印</span>
+            <label class="sc-btn sc-btn--primary" style="position:relative;overflow:hidden;cursor:pointer;white-space:nowrap">
+                <i class="bi bi-upload"></i> 上传换届 .docx
+                <input type="file" id="elWordUploadInput" accept=".docx" style="position:absolute;inset:0;opacity:0;cursor:pointer;">
+            </label>
+        </div>
+        <div id="elWordDocsGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(360px,1fr));gap:14px;padding:16px"></div>
+    </section>
+
+    <!-- 原有届次与选民管理 + 选举材料附件区 -->
+    <div data-el-ext-panel="rounds" style="display:none">
+        <section class="sc-card" style="margin-bottom:14px">
+            <header class="sc-card__header"><h3 class="sc-card__title">届次列表</h3></header>
+            <div class="sc-toolbar">
+                <select class="sc-select" id="sStatus" style="width:150px">
+                    <option value="">全部状态</option>
+                    {% for s in round_statuses %}
+                    <option value="{{ s }}">{{ s }}</option>
+                    {% endfor %}
+                </select>
+                <button type="button" class="sc-btn sc-btn--secondary" onclick="loadRounds()"><i class="bi bi-search"></i> 查询</button>
+            </div>
+            <div class="sc-table-wrap">
+                <table class="sc-table" id="roundTable">
+                    <thead class="sc-table__head">
+                        <tr>
+                            <th class="sc-table__th">届次名称</th>
+                            <th class="sc-table__th">任期起止</th>
+                            <th class="sc-table__th">登记期</th>
+                            <th class="sc-table__th">投票日</th>
+                            <th class="sc-table__th">状态</th>
+                            <th class="sc-table__th sc-table__th--center">名册（已登记/总数）</th>
+                            <th class="sc-table__th" style="width:270px">操作</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tb"></tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- 092 模板附件区：选举材料 -->
+        <section class="sc-card" id="attSection">
+            <header class="sc-card__header"><h3 class="sc-card__title">选举材料</h3></header>
+            <div class="sc-toolbar">
+                <input type="file" class="sc-input" id="attFile" accept=".pdf,.xlsx,.xls,.xlsb,.xlsm,.csv,.docx,.doc,.png,.jpg" data-sc-dropzone data-dz-compact data-dz-hint="支持 pdf/xlsx/xls/xlsb/xlsm/csv/docx/png/jpg · 点击或拖拽" style="width:auto">
+                <button type="button" class="sc-btn sc-btn--secondary" onclick="onAttachmentUpload()"><i class="bi bi-cloud-upload"></i> 上传材料</button>
+                <span class="sc-page-head__meta mb-0" style="font-size:12px;">支持 pdf/xlsx/xls/docx/doc/png/jpg，单个 ≤10MB</span>
+            </div>
+            <div class="sc-table-wrap">
+                <table class="sc-table">
+                    <thead class="sc-table__head">
+                        <tr><th class="sc-table__th">文件名</th><th class="sc-table__th" style="width:90px">大小</th><th class="sc-table__th" style="width:110px">上传人</th><th class="sc-table__th" style="width:140px">上传时间</th><th class="sc-table__th" style="width:90px">操作</th></tr>
+                    </thead>
+                    <tbody id="attTbody"></tbody>
+                </table>
+            </div>
+        </section>
+    </div>
+</div>
+
+<!-- 届次新增/编辑 Modal（id 契约：fmModal/rmForm/rmId；使用 el-modal-label 修复纵向空隙过大问题） -->
+<div class="modal fade" id="fmModal" tabindex="-1">
+    <div class="modal-dialog sc-modal-dialog" style="max-width:720px;width:92vw">
+        <div class="sc-modal" role="dialog" aria-modal="true">
+            <form id="rmForm">
+                <input type="hidden" name="id" id="rmId" value="0">
+                <header class="sc-modal__header">
+                    <h3 class="sc-modal__title" id="rmTitle">新增选举届次</h3>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="关闭"></button>
+                </header>
+                <div class="sc-modal__divider"></div>
+                <div class="sc-modal__body" style="padding:18px 24px">
+                    <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 20px">
+                        <div style="grid-column:1 / -1;display:flex;flex-direction:column;gap:5px">
+                            <label class="el-modal-label">届次名称<span class="sc-field__required">*</span></label>
+                            <input type="text" class="sc-input" name="round_name" maxlength="100" placeholder="如：第十二届村民委员会换届选举" required style="width:100%">
+                        </div>
+                        <div style="display:flex;flex-direction:column;gap:5px">
+                            <label class="el-modal-label">任期起始<span class="sc-field__required">*</span></label>
+                            <input type="date" class="sc-input" name="start_date" required style="width:100%">
+                        </div>
+                        <div style="display:flex;flex-direction:column;gap:5px">
+                            <label class="el-modal-label">任期截止</label>
+                            <input type="date" class="sc-input" name="end_date" style="width:100%">
+                        </div>
+                        <div style="display:flex;flex-direction:column;gap:5px">
+                            <label class="el-modal-label">登记期开始<span class="sc-field__required">*</span></label>
+                            <input type="date" class="sc-input" name="register_start" required style="width:100%">
+                        </div>
+                        <div style="display:flex;flex-direction:column;gap:5px">
+                            <label class="el-modal-label">登记期结束<span class="sc-field__required">*</span></label>
+                            <input type="date" class="sc-input" name="register_end" required style="width:100%">
+                        </div>
+                        <div style="display:flex;flex-direction:column;gap:5px">
+                            <label class="el-modal-label">投票日<span class="sc-field__required">*</span></label>
+                            <input type="date" class="sc-input" name="vote_date" required style="width:100%">
+                        </div>
+                        <div style="display:flex;flex-direction:column;gap:5px">
+                            <label class="el-modal-label">备注</label>
+                            <input type="text" class="sc-input" name="remark" maxlength="200" placeholder="选填：换届说明或备注" style="width:100%">
+                        </div>
+                    </div>
+                </div>
+                <div class="sc-modal__divider"></div>
+                <footer class="sc-modal__footer" style="display:flex;justify-content:flex-end;gap:10px;padding:14px 24px">
+                    <button type="button" class="sc-btn sc-btn--secondary" data-bs-dismiss="modal" style="white-space:nowrap;flex-shrink:0">取消</button>
+                    <button type="submit" class="sc-btn sc-btn--primary" style="white-space:nowrap;flex-shrink:0">保存</button>
+                </footer>
+            </form>
+        </div>
+    </div>
+</div>
+<!-- 188D：7.1 / 7.3 换届扩展名册单条详情弹窗 -->
+<div class="modal fade" id="elExtDetailModal" tabindex="-1" aria-labelledby="elExtDetailTitle" aria-hidden="true">
+    <div class="modal-dialog sc-modal-dialog" style="max-width:720px;width:92vw">
+        <div class="sc-modal" role="dialog" aria-modal="true">
+            <header class="sc-modal__header">
+                <h3 class="sc-modal__title" id="elExtDetailTitle">换届名册详情</h3>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="关闭"></button>
+            </header>
+            <div class="sc-modal__divider"></div>
+            <div class="sc-modal__body" style="padding:18px 24px">
+                <div id="elExtDetailBody" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 20px"></div>
+            </div>
+            <div class="sc-modal__divider"></div>
+            <footer class="sc-modal__footer" style="display:flex;justify-content:flex-end;gap:10px;padding:14px 24px">
+                <button type="button" class="sc-btn sc-btn--secondary" id="elExtDetailEditBtn" style="white-space:nowrap;flex-shrink:0">编辑此记录</button>
+                <button type="button" class="sc-btn sc-btn--primary" data-bs-dismiss="modal" style="white-space:nowrap;flex-shrink:0">关闭</button>
+            </footer>
+        </div>
+    </div>
+</div>
+
+<!-- 188D：7.1 / 7.3 换届扩展名册单条编辑弹窗 -->
+<div class="modal fade" id="elExtEditModal" tabindex="-1" aria-labelledby="elExtEditTitle" aria-hidden="true">
+    <div class="modal-dialog sc-modal-dialog" style="max-width:720px;width:92vw">
+        <div class="sc-modal" role="dialog" aria-modal="true">
+            <form id="elExtEditForm">
+                <input type="hidden" id="elExtEditKind" value="">
+                <input type="hidden" id="elExtEditId" value="">
+                <header class="sc-modal__header">
+                    <h3 class="sc-modal__title" id="elExtEditTitle">编辑换届名册记录</h3>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="关闭"></button>
+                </header>
+                <div class="sc-modal__divider"></div>
+                <div class="sc-modal__body" style="padding:18px 24px">
+                    <div id="elExtEditFields" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 18px"></div>
+                </div>
+                <div class="sc-modal__divider"></div>
+                <footer class="sc-modal__footer" style="display:flex;justify-content:flex-end;gap:10px;padding:14px 24px">
+                    <button type="button" class="sc-btn sc-btn--secondary" data-bs-dismiss="modal" style="white-space:nowrap;flex-shrink:0">取消</button>
+                    <button type="submit" class="sc-btn sc-btn--primary" id="elExtEditSaveBtn" style="white-space:nowrap;flex-shrink:0">保存修改</button>
+                </footer>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{{ url_for('static', filename='js/pages/election.js') }}"></script>
+<script src="{{ url_for('static', filename='js/pages/election_ext.js') }}"></script>
+<script src="{{ url_for('static', filename='js/pages/module_attachments.js') }}"></script>
+<script>
+initAttachments({ base: '{{ url_for("election.api_attachment_list") }}' });
+</script>
+{% endblock %}

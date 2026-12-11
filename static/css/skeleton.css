@@ -1,0 +1,135 @@
+/* skeleton.css — base.html 壳层样式（011：自 base.html 内联 <style> 块外移）
+ *
+ * 原位置：base.html 内联 <style>（L16-105）
+ * 引入位置：必须保持 .app.css 之后（与原内联块同层叠优先级）
+ * 内容：① 顶栏导航（上一页 / 最近访问）② 布局稳定性 ③ SPA 加载占位
+ * 注：值等价搬运，未改动任何声明（零视觉变更）
+ */
+/* 顶部标签栏 —— 057a 按视觉基线 §5.5 换肤（激活中性黑/未激活浅灰，高 32 圆角 7 字 12） */
+/* Patch 192B：彻底撤除占行 #tabBar（释放 ~50px 视口与原生滚动条） */
+.tab-bar {
+    display: none !important;
+}
+.sc-topbar__nav {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+}
+.sc-topbar-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    height: 32px;
+    padding: 0 10px;
+    border: 1px solid var(--c-line-3);
+    border-radius: var(--r-ctrl, 8px);
+    background: var(--c-surface);
+    color: var(--c-ink-3);
+    font-size: 12.5px;
+    font-weight: 500;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background .15s, color .15s, border-color .15s;
+}
+.sc-topbar-btn:hover:not(:disabled) {
+    background: var(--c-hover);
+    color: var(--c-ink);
+    border-color: var(--c-line-2);
+}
+.sc-topbar-btn:disabled {
+    opacity: .45;
+    cursor: not-allowed;
+}
+.sc-topbar-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 18px;
+    height: 18px;
+    padding: 0 5px;
+    border-radius: 999px;
+    background: var(--c-hover);
+    color: var(--c-ink-2);
+    font-size: 11px;
+    font-weight: 600;
+}
+.sc-recent-menu {
+    min-width: 248px;
+    padding: 6px;
+    border: 1px solid var(--c-line-3);
+    border-radius: var(--r-card, 10px);
+    box-shadow: 0 10px 28px rgba(17, 24, 39, .10);
+}
+.sc-recent-menu__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 5px 8px 7px;
+    margin-bottom: 4px;
+    border-bottom: 1px solid var(--c-line-2);
+    font-size: 11.5px;
+    color: var(--c-muted);
+}
+.sc-recent-menu__clear {
+    border: 0;
+    background: none;
+    padding: 0;
+    font-size: 11.5px;
+    color: var(--c-ink-3);
+    cursor: pointer;
+}
+.sc-recent-menu__clear:hover { color: var(--c-ink); text-decoration: underline; }
+.sc-recent-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 7px 9px;
+    border-radius: 6px;
+    font-size: 12.5px;
+    color: var(--c-ink-2);
+    cursor: pointer;
+}
+.sc-recent-item:hover { background: var(--c-hover); }
+.sc-recent-item.is-active { background: var(--c-hover); font-weight: 600; color: var(--c-ink); }
+.sc-recent-item__main {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    min-width: 0;
+    flex: 1;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+.sc-recent-item__title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sc-recent-item__close {
+    border: 0;
+    background: transparent;
+    color: var(--c-muted);
+    font-size: 14px;
+    line-height: 1;
+    padding: 2px 5px;
+    border-radius: 4px;
+    cursor: pointer;
+}
+.sc-recent-item__close:hover { background: var(--c-line-3); color: var(--c-danger); }
+@media (max-width: 1199.98px) {
+    .sc-topbar-btn__text { display: none; }
+}
+
+/* ── 布局稳定性优化（骨架已换 AdminLTE 类：侧栏尺寸由 --lte-sidebar-width 接管，两列由 .app-wrapper grid 接管） ── */
+.app-main { min-width: 0; }
+#contentArea { min-height: 200px; }
+
+/* ── 加载占位动画 ── */
+.spa-loading-placeholder {
+    display: flex; align-items: center; justify-content: center;
+    min-height: 300px; color: #94a3b8;
+}
+.spa-loading-placeholder .spinner-border { width: 2rem; height: 2rem; }
