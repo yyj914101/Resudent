@@ -1,0 +1,100 @@
+/* settings_linkage.css — 数据联动与补贴口径可视化配置页（ADR-022 v4.0 令牌） */
+
+.sl-tabs {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 14px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--c-line-2);
+    overflow-x: auto;
+}
+
+.sl-tab {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 30px;
+    padding: 0 12px;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--c-ink-3);
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background .15s, color .15s;
+}
+
+.sl-tab:hover { background: var(--c-hover); color: var(--c-ink); }
+
+.sl-tab.is-active {
+    background: var(--btn-primary-bg);
+    color: var(--btn-primary-fg);
+    border-color: transparent;
+}
+
+.sl-toolbar-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--c-line-2);
+}
+
+.sl-toolbar-row__hint {
+    font-size: 12px;
+    color: var(--c-muted);
+    margin: 0;
+}
+
+.sl-sync-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 12px;
+}
+
+.sl-sync-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 12px;
+    color: var(--c-ink-2);
+    cursor: pointer;
+}
+
+.sl-soft-card {
+    margin-top: var(--sp-4, 16px);
+}
+
+.sl-soft-form {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr)) auto;
+    gap: 10px;
+    align-items: end;
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--c-line-2);
+    background: var(--c-bg);
+}
+.sl-soft-form .sc-field {
+    min-width: 0;
+}
+.sl-soft-form .sc-btn {
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+
+@media (max-width: 1280px) {
+    .sl-soft-form {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 720px) {
+    .sl-soft-form {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}

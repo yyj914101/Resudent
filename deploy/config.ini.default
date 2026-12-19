@@ -1,0 +1,12 @@
+[server]
+host = 0.0.0.0
+port = 5000
+debug = false
+# 业务数据根目录（留空时 Windows 自动探测首个可用非 C 盘固定分区，单分区电脑自动回退至 %PROGRAMDATA%\ShucunManagement）
+# data_dir = D:\ShucunManagementData
+
+[update]
+repo = twz4532/server-setup
+channel = stable
+# 若使用私有发布仓，请填写独立小号生成的最小权限只读令牌：
+# token =

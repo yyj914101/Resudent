@@ -1,0 +1,292 @@
+{% extends "base.html" %}
+{% block title %}角色管理 - 村级村务综合管理系统{% endblock %}
+{% block page_title %}角色管理{% endblock %}
+{% block extra_css %}
+<style>
+.sc-role-master {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: var(--sp-2);
+    padding: 10px 12px;
+    margin-top: var(--sp-3);
+    border: 1px solid var(--c-line);
+    border-radius: var(--r-ctrl);
+    background: var(--c-side);
+}
+.sc-role-master__check {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    cursor: pointer;
+    font-weight: 600;
+    color: var(--c-ink);
+    user-select: none;
+    margin: 0;
+}
+.sc-role-master__sub {
+    display: block;
+    font-size: 12px;
+    font-weight: 400;
+    color: var(--c-muted);
+    margin-top: 2px;
+}
+.sc-role-presets {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 8px 0 4px;
+}
+.sc-role-presets__label {
+    font-size: 12px;
+    color: var(--c-muted);
+}
+.sc-role-tools {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: var(--sp-2);
+    padding: 8px 0;
+}
+.sc-role-tools__search {
+    width: 220px;
+    max-width: 100%;
+}
+.sc-role-tools__right {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+.sc-role-fine-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    color: var(--c-ink-2);
+    cursor: pointer;
+    user-select: none;
+    margin: 0;
+}
+.sc-role-fine-bar {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 6px 10px;
+    margin-bottom: 8px;
+    border-radius: var(--r-ctrl);
+    background: var(--c-side);
+    border: 1px solid var(--c-line-2);
+}
+.sc-role-fine-bar[hidden] { display: none; }
+.sc-role-group {
+    border: 1px solid var(--c-line);
+    border-radius: var(--r-ctrl);
+    overflow: hidden;
+    margin-bottom: 10px;
+    background: var(--c-surface);
+}
+.sc-role-group__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 8px 12px;
+    background: var(--c-side);
+    border-bottom: 1px solid var(--c-line-2);
+}
+.sc-role-group__label {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    cursor: pointer;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--c-ink);
+    user-select: none;
+    margin: 0;
+}
+.sc-role-group__hint {
+    font-size: 12px;
+    font-weight: 400;
+    color: var(--c-muted);
+}
+.sc-role-mod-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(145px, 1fr));
+    gap: 8px;
+    padding: 10px 12px;
+}
+.sc-role-mod-card {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 7px 10px;
+    border: 1px solid var(--c-line-2);
+    border-radius: var(--r-ctrl);
+    cursor: pointer;
+    font-size: 13px;
+    color: var(--c-ink-2);
+    background: var(--c-surface);
+    user-select: none;
+    transition: background-color 0.12s ease, border-color 0.12s ease;
+    margin: 0;
+}
+.sc-role-mod-card:hover { background: var(--c-hover); }
+.sc-role-mod-card.is-full {
+    border-color: var(--c-ink-2);
+    background: var(--c-side);
+    color: var(--c-ink);
+    font-weight: 600;
+}
+.sc-role-mod-card.is-partial {
+    border-color: var(--c-line);
+    background: var(--c-side);
+}
+.sc-role-mod-card__tag {
+    margin-left: auto;
+    font-size: 11px;
+    color: var(--c-muted);
+}
+</style>
+{% endblock %}
+{% block content %}
+{% from 'components/_macros/settings_shell.html' import settings_head %}
+<div class="sc-settings-page" data-sc-settings="special">
+{{ settings_head('角色管理', '角色与权限位分配', '新增角色', 'showAdd()') }}
+
+<section class="sc-card">
+    <div class="sc-table-wrap">
+        <table class="sc-table">
+            <thead>
+                <tr>
+                    <th class="sc-table__th">角色名称</th>
+                    <th class="sc-table__th">描述</th>
+                    <th class="sc-table__th" style="width:80px">用户数</th>
+                    <th class="sc-table__th" style="width:90px">系统内置</th>
+                    <th class="sc-table__th">创建时间</th>
+                    <th class="sc-table__th" style="width:230px">操作</th>
+                </tr>
+            </thead>
+            <tbody id="tableBody"></tbody>
+        </table>
+    </div>
+
+    <div class="sc-pagination">
+        <span class="sc-pagination__stat" id="pageStat">共 0 条 · 每页 15 条</span>
+        <ul class="sc-pagination__pager" id="pagination"></ul>
+    </div>
+</section>
+
+{# 角色表单 + 一键勾选权限（Patch 192I：全站大开关 + 4 岗位预设 + 4 大业务域分组勾选 + 可选细粒度展开） #}
+<div class="modal fade" id="formModal" tabindex="-1" aria-labelledby="formTitle" aria-hidden="true">
+    <div class="modal-dialog sc-modal-dialog">
+        <div class="sc-modal sc-modal--lg sc-modal--flex-scroll" role="dialog" aria-modal="true">
+            <form id="saveForm">
+                <input type="hidden" name="id" id="editId">
+                <header class="sc-modal__header">
+                    <h3 class="sc-modal__title" id="formTitle">新增角色</h3>
+                    <button type="button" class="sc-icon-btn" data-bs-dismiss="modal" aria-label="关闭"><i class="bi bi-x-lg"></i></button>
+                </header>
+                <div class="sc-modal__divider"></div>
+                <div class="sc-modal__body">
+                    <div class="sc-modal__body--grid">
+                        <div class="sc-field">
+                            <label class="sc-field__label" for="f_role_name">角色名称<span class="sc-field__required">*</span></label>
+                            <input type="text" class="sc-input" id="f_role_name" name="name" required>
+                        </div>
+                        <div class="sc-field">
+                            <label class="sc-field__label" for="f_role_desc">描述</label>
+                            <input type="text" class="sc-input" id="f_role_desc" name="description">
+                        </div>
+                    </div>
+
+                    <div class="sc-role-master">
+                        <label class="sc-role-master__check" for="chkGrantAllPerms">
+                            <input type="checkbox" class="sc-checkbox" id="chkGrantAllPerms">
+                            <span>
+                                一键授予该角色「全站全部权限」
+                                <span class="sc-role-master__sub">勾选这一项立即赋予所有模块全部权限，取消则清空</span>
+                            </span>
+                        </label>
+                        <span class="sc-badge sc-badge--info" id="rolePermCounter">已选 0/28 模块 · 0 项权限</span>
+                    </div>
+
+                    <div class="sc-role-presets">
+                        <span class="sc-role-presets__label">常用村务岗位一键套用：</span>
+                        <button type="button" class="sc-btn sc-btn--secondary sc-btn--sm" data-role-preset="cadre">普通村干（读写·禁删）</button>
+                        <button type="button" class="sc-btn sc-btn--secondary sc-btn--sm" data-role-preset="livelihood">民生保障专干</button>
+                        <button type="button" class="sc-btn sc-btn--secondary sc-btn--sm" data-role-preset="party">党建与综合专干</button>
+                        <button type="button" class="sc-btn sc-btn--secondary sc-btn--sm" data-role-preset="readonly">只读督查员</button>
+                    </div>
+
+                    <div class="sc-role-tools">
+                        <input type="text" class="sc-input sc-role-tools__search" id="roleModSearch" placeholder="搜模块名（如：医保、低保、党员）">
+                        <div class="sc-role-tools__right">
+                            <label class="sc-role-fine-toggle" for="toggleFinePerms">
+                                <input type="checkbox" class="sc-checkbox" id="toggleFinePerms">
+                                <span>展开细粒度动作（查看/新增/编辑/删除/导出）</span>
+                            </label>
+                            <button type="button" class="sc-btn sc-btn--text" data-perm-batch="clear">全部清空</button>
+                        </div>
+                    </div>
+
+                    <div class="sc-role-fine-bar" id="roleFineColBar" hidden>
+                        <span class="sc-role-presets__label">整列全选 / 取消：</span>
+                        <button type="button" class="sc-btn sc-btn--secondary sc-btn--sm" data-perm-action="view">查看</button>
+                        <button type="button" class="sc-btn sc-btn--secondary sc-btn--sm" data-perm-action="add">新增</button>
+                        <button type="button" class="sc-btn sc-btn--secondary sc-btn--sm" data-perm-action="edit">编辑</button>
+                        <button type="button" class="sc-btn sc-btn--secondary sc-btn--sm" data-perm-action="delete">删除</button>
+                        <button type="button" class="sc-btn sc-btn--secondary sc-btn--sm" data-perm-action="export">导出</button>
+                    </div>
+
+                    <div id="permissionsContainer" style="max-height:min(380px, 46vh);overflow:auto;position:relative"></div>
+                    <input type="hidden" name="permissions" id="permissionsInput" value="{}">
+                </div>
+                <div class="sc-modal__divider"></div>
+                <footer class="sc-modal__footer">
+                    <button type="button" class="sc-btn sc-btn--secondary" data-bs-dismiss="modal">取消</button>
+                    <button type="submit" class="sc-btn sc-btn--primary">保存</button>
+                </footer>
+            </form>
+        </div>
+    </div>
+</div>
+
+{# 复制角色（v9-02 第二张弹窗） #}
+<div class="modal fade" id="copyModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog sc-modal-dialog">
+        <div class="sc-modal" role="dialog" aria-modal="true">
+            <form id="copyForm">
+                <input type="hidden" name="id" id="copySourceId">
+                <header class="sc-modal__header">
+                    <h3 class="sc-modal__title">复制角色权限</h3>
+                    <button type="button" class="sc-icon-btn" data-bs-dismiss="modal" aria-label="关闭"><i class="bi bi-x-lg"></i></button>
+                </header>
+                <div class="sc-modal__divider"></div>
+                <div class="sc-modal__body">
+                    <div class="sc-field">
+                        <label class="sc-field__label" for="f_copy_name">新角色名称<span class="sc-field__required">*</span></label>
+                        <input type="text" class="sc-input" id="f_copy_name" name="name" required>
+                    </div>
+                </div>
+                <div class="sc-modal__divider"></div>
+                <footer class="sc-modal__footer">
+                    <button type="button" class="sc-btn sc-btn--secondary" data-bs-dismiss="modal">取消</button>
+                    <button type="submit" class="sc-btn sc-btn--primary">复制</button>
+                </footer>
+            </form>
+        </div>
+    </div>
+</div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{{ url_for('static', filename='js/pages/role_mgmt_list.js') }}"></script>
+{% endblock %}

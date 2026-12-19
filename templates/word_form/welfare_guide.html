@@ -1,0 +1,127 @@
+{% extends "base.html" %}
+{% from 'components/_macros/icon.html' import icon %}
+{% block title %}办事指南{% endblock %}
+{% block page_title %}办事指南{% endblock %}
+
+{% block content %}
+{# Patch 195：民生保障 · 办事指南中心（默认 8 分类 + 支持自定义分类 + 历史办事指南自动归集 + 业务页只读直达） #}
+<div id="wgReferralBanner" class="sc-card" style="display:none;margin-bottom:12px;padding:10px 16px;background:var(--c-rail,#f8fafc);border-color:var(--c-line)">
+    <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;font-size:13px">
+        <span id="wgReferralText" style="color:var(--c-ink-2)">已从业务页只读直达至对应分类</span>
+        <div style="display:flex;align-items:center;gap:8px">
+            <a id="wgReturnSourceBtn" class="sc-btn sc-btn--secondary sc-btn--sm" href="#">返回原业务页</a>
+            <button type="button" class="sc-btn sc-btn--secondary sc-btn--sm" id="wgClearReferralBtn">查看全部分类</button>
+        </div>
+    </div>
+</div>
+
+<header class="sc-page-head">
+    <div class="sc-page-head__title">
+        <h2 class="sc-page-head__name">民生保障 · 办事指南中心</h2>
+        <p class="sc-page-head__meta">统一管理社区民生业务办理流程与材料清单，支持按需新增自定义分类，覆盖无独立台账的专项业务</p>
+    </div>
+    <div class="sc-page-head__actions">
+        <span class="sc-badge" id="wgTotalCountBadge" style="margin-right:4px">共 0 份</span>
+        <button type="button" class="sc-btn sc-btn--secondary" id="wgOpenCustomCatBtn">管理自定义分类</button>
+        <input type="file" id="wgFileInput" accept=".docx" class="d-none">
+        <button type="button" class="sc-btn sc-btn--primary" id="wgUploadBtn"><i class="bi bi-file-earmark-word"></i> 上传办事指南 (.docx)</button>
+    </div>
+</header>
+
+<section class="sc-card" id="wgMainCard">
+    <div class="sc-toolbar" style="flex-direction:column;align-items:stretch;gap:12px">
+        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px">
+            <div style="display:flex;align-items:center;gap:8px;flex:1;min-width:240px;flex-wrap:wrap">
+                <input type="text" class="sc-input" id="wgSearchInput" placeholder="搜索指南名称、材料清单关键词或分类..." style="flex:1;min-width:220px;max-width:420px">
+                <button type="button" class="sc-btn sc-btn--secondary" id="wgClearSearchBtn" style="display:none">清空</button>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+                <span style="font-size:12.5px;color:var(--c-muted)">上传归属分类：</span>
+                <select class="sc-select" id="wgUploadCatSelect" style="width:155px" title="选择上传文档的归属分类"></select>
+                <input type="text" class="sc-input" id="wgUploadCustomCatInput" placeholder="输入新分类名" maxlength="30" style="width:140px;display:none">
+            </div>
+        </div>
+
+        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px">
+            <div class="adr-seg-group" id="wgCategoryTabs" role="tablist" aria-label="办事指南分类筛选" style="flex-wrap:wrap"></div>
+            <button type="button" class="sc-btn sc-btn--secondary sc-btn--sm" id="wgQuickAddCatBtn">+ 新增分类</button>
+        </div>
+    </div>
+
+    <div class="adr-word-grid" id="wgGrid"></div>
+
+    <div class="sc-pagination" style="justify-content:space-between">
+        <span class="sc-pagination__stat" id="wgStat">共 0 份办事指南</span>
+        <span style="font-size:12px;color:var(--c-muted)">仅支持 .docx（旧版 .doc 请先另存为 .docx）；本中心为唯一维护源，各业务页仅提供只读直达入口</span>
+    </div>
+</section>
+
+{# ══════════ 调整文档分类 / 重命名弹窗 ══════════ #}
+<div class="modal fade" id="wgMetaModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered" style="max-width:480px">
+        <div class="sc-modal" role="dialog" aria-modal="true">
+            <form id="wgMetaForm">
+                <input type="hidden" id="wgMetaDocId" value="">
+                <header class="sc-modal__header">
+                    <h3 class="sc-modal__title">调整指南分类与名称</h3>
+                    <button type="button" class="sc-icon-btn" data-bs-dismiss="modal" aria-label="关闭">{{ icon('x', 18) }}</button>
+                </header>
+                <div class="sc-modal__divider"></div>
+                <div class="sc-modal__body">
+                    <div class="sc-field">
+                        <label class="sc-field__label" for="wgMetaTitleInput">指南名称</label>
+                        <input type="text" class="sc-input" id="wgMetaTitleInput" maxlength="80" required>
+                    </div>
+                    <div class="sc-field">
+                        <label class="sc-field__label" for="wgMetaCatSelect">归属分类</label>
+                        <select class="sc-select" id="wgMetaCatSelect"></select>
+                    </div>
+                    <div class="sc-field" id="wgMetaCustomCatWrap" style="display:none">
+                        <label class="sc-field__label" for="wgMetaCustomCatInput">新建自定义分类名称</label>
+                        <input type="text" class="sc-input" id="wgMetaCustomCatInput" maxlength="30" placeholder="如：适老化改造 / 临时专项救助">
+                    </div>
+                </div>
+                <div class="sc-modal__divider"></div>
+                <footer class="sc-modal__footer">
+                    <button type="button" class="sc-btn sc-btn--secondary" data-bs-dismiss="modal">取消</button>
+                    <button type="submit" class="sc-btn sc-btn--primary">保存调整</button>
+                </footer>
+            </form>
+        </div>
+    </div>
+</div>
+
+{# ══════════ 管理自定义分类弹窗 ══════════ #}
+<div class="modal fade" id="wgCustomCatModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered" style="max-width:480px">
+        <div class="sc-modal" role="dialog" aria-modal="true">
+            <header class="sc-modal__header">
+                <h3 class="sc-modal__title">管理自定义办事分类</h3>
+                <button type="button" class="sc-icon-btn" data-bs-dismiss="modal" aria-label="关闭">{{ icon('x', 18) }}</button>
+            </header>
+            <div class="sc-modal__divider"></div>
+            <div class="sc-modal__body" style="display:flex;flex-direction:column;gap:14px">
+                <form id="wgAddCatForm" style="display:flex;gap:8px;align-items:center">
+                    <input type="text" class="sc-input" id="wgNewCatInput" maxlength="30" placeholder="输入新分类名称（如：适老化改造、水电补贴）" style="flex:1" required>
+                    <button type="submit" class="sc-btn sc-btn--primary">新增分类</button>
+                </form>
+                <div>
+                    <div style="font-size:12px;color:var(--c-muted);margin-bottom:8px">已添加的自定义分类（默认 8 类为内置分类，不可删除）：</div>
+                    <div id="wgCustomCatList" style="display:flex;flex-wrap:wrap;gap:8px"></div>
+                </div>
+            </div>
+            <div class="sc-modal__divider"></div>
+            <footer class="sc-modal__footer">
+                <button type="button" class="sc-btn sc-btn--secondary" data-bs-dismiss="modal">关闭</button>
+            </footer>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+window.__WG_DEFAULT_CATEGORIES = {{ default_categories | tojson }};
+</script>
+<script src="{{ url_for('static', filename='js/pages/welfare_guide.js') }}"></script>
+{% endblock %}

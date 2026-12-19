@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% from 'components/_macros/module_tabs.html' import module_tabs %}
+{% block title %}党务活动{% endblock %}
+{% block page_title %}党务活动{% endblock %}
+
+{% block extra_css %}
+<link href="{{ url_for('static', filename='css/pages/adr022_modules.css') }}" rel="stylesheet">
+{% endblock %}
+
+{% block content %}
+{# Patch 198：党务活动重构为「软表台账 + Word 文档」双引擎工作台，彻底移除旧固定台账 #}
+{{ module_tabs('org', 'party-activity') }}
+
+<header class="sc-page-head">
+    <div class="sc-page-head__title">
+        <h2 class="sc-page-head__name">党务活动</h2>
+        <p class="sc-page-head__meta">上传 Excel 自动生成软表台账 · 或上传 Word 文档原地填报与 A4 打印导出</p>
+    </div>
+    <div class="sc-page-head__actions">
+        <a class="sc-btn sc-btn--primary" id="btnPartyActivityUploadExcel"
+           href="{{ url_for('dynatable.upload_page', module_key='organization', anchor_tab_key='party-activity') }}">
+            <i class="bi bi-file-earmark-spreadsheet"></i> 上传 Excel 建软表
+        </a>
+        <button type="button" class="sc-btn sc-btn--secondary" id="btnPartyActivityUploadWord">
+            <i class="bi bi-file-earmark-word"></i> 上传 Word 文档
+        </button>
+    </div>
+</header>
+
+<div style="display:flex;flex-direction:column;gap:18px;">
+    <section class="sc-card" id="partyActivitySoftTableSection" aria-label="党务活动软表台账">
+        <div id="partyActivitySoftTablesMount"></div>
+    </section>
+
+    <section class="sc-card" id="partyActivityWordSection" aria-label="党务活动 Word 文档工作台">
+        <div id="partyActivityWordDocsMount"></div>
+    </section>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{{ url_for('static', filename='js/pages/module_soft_tables.js') }}"></script>
+<script src="{{ url_for('static', filename='js/pages/module_word_docs.js') }}"></script>
+<script>
+if (window.initModuleSoftTables) {
+    window.initModuleSoftTables({
+        containerId: 'partyActivitySoftTablesMount',
+        moduleKey: 'organization',
+        anchorTabKey: 'party-activity',
+        moduleLabel: '党务活动',
+        uploadUrl: "{{ url_for('dynatable.upload_page', module_key='organization', anchor_tab_key='party-activity') }}"
+    });
+}
+if (window.initModuleWordDocs) {
+    window.initModuleWordDocs({
+        containerId: 'partyActivityWordDocsMount',
+        moduleKey: 'party_activity',
+        moduleLabel: '党务活动',
+        categories: ['三会一课', '主题党日', '组织生活', '民主评议', '其他文档'],
+        uploadTriggerSelector: '#btnPartyActivityUploadWord'
+    });
+}
+</script>
+{% endblock %}

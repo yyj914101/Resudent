@@ -1,0 +1,87 @@
+{% set _wz = True %}
+        {# 034 P2：四步向导可嵌入 body（单页模板与三模式工作台 custom tab 共用单源） #}
+<div class="step-tabs">
+            <div class="step-tab active" data-step="1">1 选表格</div>
+            <div class="step-tab" data-step="2">2 核对列名</div>
+            <div class="step-tab" data-step="3">3 检查结果</div>
+            <div class="step-tab" data-step="4">4 完成导入</div>
+        </div>
+
+        <div id="alert-zone"></div>
+
+        <!-- 步1 上传（保留 id=file / customDrop / customStaged 等全部承重墙 id） -->
+        <div id="pane-1">
+            <div class="rw-pick-head">
+                <h3 class="rw-pick-title">把 Excel 名单拖进来<span class="rw-pick-meta">（支持 .xlsx / .xls / .csv）</span></h3>
+            </div>
+            <input type="file" id="file" class="d-none" accept=".xlsx,.xls,.xlsb,.csv,.xlsm">
+            <div class="rw-drop" id="customDrop" role="button" tabindex="0"
+                 aria-label="点击选择名单文件，或将 Excel 拖拽至此区域投放">
+                <span class="rw-drop__icon"><i class="bi bi-cloud-arrow-up" aria-hidden="true"></i></span>
+                <span class="rw-drop__title">点击选择 Excel 文件，或直接把表格拖到这里</span>
+                <span class="rw-drop__hint">不用提前改表头，系统会自动认出姓名、身份证号、电话等常见列</span>
+            </div>
+            <div class="rw-staged d-none" id="customStaged">
+                <div class="rw-staged__file">
+                    <span class="rw-staged__icon"><i class="bi bi-file-earmark-spreadsheet" aria-hidden="true"></i></span>
+                    <div class="rw-staged__info">
+                        <div class="rw-staged__row">
+                            <span class="rw-staged__name" id="customStagedName"></span>
+                            <span class="sc-badge sc-badge--success">已选好</span>
+                        </div>
+                        <div class="rw-staged__meta" id="customStagedMeta"></div>
+                    </div>
+                </div>
+                <div class="rw-staged__ops">
+                    <button type="button" class="sc-btn sc-btn--secondary rw-btn" id="customReselect">换个文件</button>
+                    <button type="button" class="sc-btn sc-btn--text rw-btn rw-btn--danger" id="customRemove">移除</button>
+                </div>
+            </div>
+            <div id="upload-msg" class="rw-hint mt-2"></div>
+        </div>
+
+        <!-- 步2 核对列名（默认只看自动识别结果，历史方案折叠进高级选项） -->
+        <div id="pane-2" class="d-none">
+            <div id="block-bar"></div>
+            <div id="mapping-auto-summary" class="rw-safe-strip d-none"></div>
+            <details class="rw-adv-details mb-3">
+                <summary class="rw-adv-summary">高级选项（一般不用点：套用以前存好的列名方案）</summary>
+                <div class="d-flex flex-wrap gap-2 align-items-center mt-2">
+                    <select class="sc-select sc-select--sm" id="profile-select"
+                            style="max-width:260px">
+                        <option value="">— 选择已保存方案 —</option>
+                    </select>
+                    <button type="button" class="sc-btn sc-btn--sm sc-btn--secondary" id="btn-apply-profile">套用方案</button>
+                    <span id="profile-msg" class="text-muted" style="font-size:12px"></span>
+                </div>
+            </details>
+            <div class="mapping-row head">
+                <div>表格里的列名</div><div>导入到系统哪个字段</div><div>自动识别</div>
+            </div>
+            <div id="mapping-list"></div>
+            <div class="d-flex gap-2 mt-3">
+                <button class="sc-btn sc-btn--primary" id="btn-save-mapping">下一步：检查数据</button>
+            </div>
+        </div>
+
+        <!-- 步3 校验 -->
+        <div id="pane-3" class="d-none">
+            <div id="validate-summary"></div>
+            <div class="d-flex gap-2 mt-3">
+                <button class="sc-btn sc-btn--secondary" id="btn-back-mapping">返回改列名</button>
+                <button class="sc-btn sc-btn--primary" id="btn-execute">确认无误，开始导入</button>
+                <a class="sc-btn sc-btn--secondary" id="btn-export-failed" href="#" style="display:none">下载有问题的行</a>
+            </div>
+        </div>
+
+        <!-- 步4 导入 -->
+        <div id="pane-4" class="d-none">
+            <div class="progress mb-3" style="height:22px">
+                <div class="progress-bar" id="progress-bar" style="width:0%">0%</div>
+            </div>
+            <div id="execute-msg" class="text-muted" style="font-size:13px"></div>
+            <div class="d-flex gap-2 mt-3">
+                <button class="sc-btn sc-btn--secondary" id="btn-view-report" style="display:none">查看导入汇总</button>
+                <button class="sc-btn sc-btn--secondary" id="btn-save-profile" style="display:none">存为常用方案</button>
+            </div>
+        </div>
