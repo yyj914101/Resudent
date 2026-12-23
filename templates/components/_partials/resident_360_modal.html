@@ -1,0 +1,18 @@
+{# Patch 221：顶栏全局搜索个人全景 360° 聚合弹窗（方案 A + 右上角一键切独立页） #}
+<div class="sc-p360-backdrop" id="scResident360Modal" role="dialog" aria-modal="true" aria-label="居民个人全景档案" aria-hidden="true">
+    <div class="sc-p360-modal" tabindex="-1">
+        <div class="sc-p360-modal__head">
+            <div class="sc-p360-modal__title">
+                <span>居民个人全景档案</span>
+                <span class="sc-p360-pill sc-p360-pill--neutral" id="scResident360SubTag">全局聚合</span>
+            </div>
+            <div class="sc-p360-modal__actions">
+                <a class="sc-btn sc-btn--secondary sc-btn--sm" id="scResident360StandaloneLink" href="#">↗ 独立页展开</a>
+                <button type="button" class="sc-btn sc-btn--secondary sc-btn--sm" id="scResident360CloseBtn">关闭 (ESC)</button>
+            </div>
+        </div>
+        <div class="sc-p360-modal__body" id="scResident360ModalBody">
+            <div class="sc-p360-loading">正在加载个人全景档案…</div>
+        </div>
+    </div>
+</div>

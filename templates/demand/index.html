@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% block title %}民生诉求{% endblock %}
+{% block page_title %}民生诉求{% endblock %}
+
+{% block extra_css %}
+<link href="{{ url_for('static', filename='css/pages/adr022_modules.css') }}" rel="stylesheet">
+{% endblock %}
+
+{% block content %}
+{# Patch 198：民生诉求重构为「软表台账 + Word 文档」双引擎工作台，彻底移除旧固定台账 #}
+<header class="sc-page-head">
+    <div class="sc-page-head__title">
+        <h2 class="sc-page-head__name">民生诉求</h2>
+        <p class="sc-page-head__meta">上传 Excel 自动生成软表台账 · 或上传 Word 文档原地填报与 A4 打印导出</p>
+    </div>
+    <div class="sc-page-head__actions">
+        <a class="sc-btn sc-btn--primary" id="btnDemandUploadExcel"
+           href="{{ url_for('dynatable.upload_page', module_key='demand', anchor_tab_key='demand') }}">
+            <i class="bi bi-file-earmark-spreadsheet"></i> 上传 Excel 建软表
+        </a>
+        <button type="button" class="sc-btn sc-btn--secondary" id="btnDemandUploadWord">
+            <i class="bi bi-file-earmark-word"></i> 上传 Word 文档
+        </button>
+    </div>
+</header>
+
+<div style="display:flex;flex-direction:column;gap:18px;">
+    <section class="sc-card" id="demandSoftTableSection" aria-label="民生诉求软表台账">
+        <div id="demandSoftTablesMount"></div>
+    </section>
+
+    <section class="sc-card" id="demandWordSection" aria-label="民生诉求 Word 文档工作台">
+        <div id="demandWordDocsMount"></div>
+    </section>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{{ url_for('static', filename='js/pages/module_soft_tables.js') }}"></script>
+<script src="{{ url_for('static', filename='js/pages/module_word_docs.js') }}"></script>
+<script>
+if (window.initModuleSoftTables) {
+    window.initModuleSoftTables({
+        containerId: 'demandSoftTablesMount',
+        moduleKey: 'demand',
+        anchorTabKey: 'demand',
+        moduleLabel: '民生诉求',
+        uploadUrl: "{{ url_for('dynatable.upload_page', module_key='demand', anchor_tab_key='demand') }}"
+    });
+}
+if (window.initModuleWordDocs) {
+    window.initModuleWordDocs({
+        containerId: 'demandWordDocsMount',
+        moduleKey: 'demand',
+        moduleLabel: '民生诉求',
+        categories: ['诉求登记表', '办理回复单', '调处记录', '台账汇总', '其他文档'],
+        uploadTriggerSelector: '#btnDemandUploadWord'
+    });
+}
+</script>
+{% endblock %}

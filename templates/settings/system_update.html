@@ -1,0 +1,116 @@
+{% extends 'base.html' %}
+{% from 'components/_macros/settings_shell.html' import page_head %}
+{% block title %}系统更新 - {{ super() }}{% endblock %}
+{% block page_title %}系统更新{% endblock %}
+
+{% block content %}
+<a class="sc-backlink" href="{{ url_for('settings.center') }}">← 返回设置中心</a>
+{{ page_head('系统更新', '默认零后台外网请求 · 按需单向拉取 Gitee 更新清单，并支持离线升级包一键热备安装') }}
+
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:16px;margin-bottom:16px">
+    {# 卡片 1：Gitee 在线单向检查与更新 #}
+    <section class="sc-card" id="suOnlineCard" style="padding:18px 20px;display:flex;flex-direction:column;gap:14px">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
+            <div>
+                <h3 style="margin:0;font-size:15px;font-weight:600;color:var(--c-ink)">在线检查更新（Gitee 单向拉取）</h3>
+                <p style="margin:4px 0 0;font-size:12.5px;color:var(--c-muted)">仅在你点击检查更新时发起只读 HTTPS GET，系统更新不新开入站端口、不上传居民或业务数据；局域网主备同步与更新链路相互独立</p>
+            </div>
+            <button type="button" class="sc-btn sc-btn--primary" id="suCheckBtn">检查更新</button>
+        </div>
+
+        <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;padding:12px;border-radius:8px;background:var(--c-rail,#f8fafc);border:1px solid var(--c-line-2)">
+            <div>
+                <div style="font-size:11.5px;color:var(--c-muted)">当前版本</div>
+                <div style="font-size:14px;font-weight:600;color:var(--c-ink);margin-top:2px" id="suCurrentVersion">v{{ current_version }}</div>
+            </div>
+            <div>
+                <div style="font-size:11.5px;color:var(--c-muted)">本机部署角色</div>
+                <div style="font-size:14px;font-weight:600;color:var(--c-ink);margin-top:2px" id="suDeployRole">{{ deploy_role_label }}</div>
+            </div>
+            <div>
+                <div style="font-size:11.5px;color:var(--c-muted)">发布仓库</div>
+                <div style="font-size:13px;font-weight:500;color:var(--c-ink-2);margin-top:2px;word-break:break-all" id="suRepoName">{{ repo }}</div>
+            </div>
+        </div>
+
+        <div id="suCheckResult" style="display:none;padding:14px;border-radius:8px;border:1px solid var(--c-line);background:var(--c-surface)">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
+                <strong id="suResultTitle" style="font-size:14px;color:var(--c-ink)"></strong>
+                <span class="sc-badge" id="suResultBadge"></span>
+            </div>
+            <div id="suResultMeta" style="font-size:12px;color:var(--c-muted);margin-top:6px"></div>
+            <ul id="suChangelogList" style="margin:10px 0 0;padding-left:18px;font-size:13px;color:var(--c-ink-2);line-height:1.65"></ul>
+            <div id="suManifestWarning" style="display:none;margin-top:10px;padding:9px 11px;border-radius:7px;background:#fff7e6;color:#8a5a00;font-size:12.5px"></div>
+            <div id="suOnlineActions" style="display:none;margin-top:12px;padding-top:12px;border-top:1px solid var(--c-line-2);align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
+                <a id="suManualDownloadLink" href="#" target="_blank" rel="noopener" style="font-size:12.5px;color:var(--c-muted);text-decoration:underline">浏览器手工下载（用于离线包兜底）</a>
+                <button type="button" class="sc-btn sc-btn--primary" id="suApplyOnlineBtn">备份数据库并一键升级</button>
+            </div>
+        </div>
+
+        <div id="suCheckHint" style="font-size:12.5px;color:var(--c-muted)">
+            点击右上角「检查更新」查看 Gitee 仓库是否有新版本；如遇社区安全软件拦截外网下载，请直接使用右侧「离线升级包」上传安装。
+        </div>
+    </section>
+
+    {# 卡片 2：离线升级包兜底（一等公民） #}
+    <section class="sc-card" id="suOfflineCard" style="padding:18px 20px;display:flex;flex-direction:column;gap:14px">
+        <div>
+            <h3 style="margin:0;font-size:15px;font-weight:600;color:var(--c-ink)">离线升级包安装（断网 / 杀软拦截兜底）</h3>
+            <p style="margin:4px 0 0;font-size:12.5px;color:var(--c-muted)">上传本地获取的 <code>.exe</code> 服务端安装包，同样执行 MZ 头校验、SHA256 校验与 SQLite 在线热备</p>
+        </div>
+
+        <form id="suOfflineForm" style="display:flex;flex-direction:column;gap:12px">
+            {# 199：离线表单标签较长（>108px），改用标签在上、控件独占整行，避免 .sc-field 行内固定宽 label 溢出压到输入框 #}
+            <div class="sc-field" style="display:block">
+                <label class="sc-field__label" for="suOfflineFile" style="display:block;width:auto;margin-bottom:6px">选择服务端安装包（.exe）<span class="sc-field__required">*</span></label>
+                <input type="file" class="sc-input" id="suOfflineFile" name="file" accept=".exe" required style="width:100%;box-sizing:border-box">
+            </div>
+            <div class="sc-field" style="display:block">
+                <label class="sc-field__label" for="suOfflineSha256" style="display:block;width:auto;margin-bottom:6px">SHA256 校验值<span class="sc-field__required">*</span></label>
+                <input type="text" class="sc-input" id="suOfflineSha256" name="sha256" maxlength="64" required pattern="[0-9a-fA-F]{64}" placeholder="必填：与 Gitee Release 清单一致的 64 位十六进制校验值" style="width:100%;box-sizing:border-box">
+            </div>
+            <div style="display:flex;justify-content:flex-end;margin-top:4px">
+                <button type="submit" class="sc-btn sc-btn--secondary" id="suApplyOfflineBtn">校验、热备并安装离线包</button>
+            </div>
+        </form>
+    </section>
+</div>
+
+{# 卡片 3：升级前数据库热备清单 #}
+<section class="sc-card" id="suBackupCard" style="padding:18px 20px">
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px">
+        <div>
+            <h3 style="margin:0;font-size:15px;font-weight:600;color:var(--c-ink)">升级前数据库热备记录</h3>
+            <p style="margin:3px 0 0;font-size:12.5px;color:var(--c-muted)">每次升级前均自动调用 SQLite 在线备份 API 保存完整 <code>.db</code> 快照；如新版本异常，可由管理员按运维流程使用该快照回滚</p>
+        </div>
+        <a class="sc-btn sc-btn--secondary sc-btn--sm" href="{{ url_for('backup.index') }}">前往数据库安全</a>
+    </div>
+    <div id="suBackupList" style="font-size:13px;color:var(--c-muted)">正在加载热备记录...</div>
+</section>
+
+{# 升级进度与自动重连模态框 #}
+<div class="modal fade" id="suProgressModal" data-bs-backdrop="static" data-bs-keyboard="false" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered" style="max-width:460px">
+        <div class="sc-modal" role="dialog" aria-modal="true">
+            <header class="sc-modal__header">
+                <h3 class="sc-modal__title" id="suProgressTitle">正在执行安全升级</h3>
+            </header>
+            <div class="sc-modal__divider"></div>
+            <div class="sc-modal__body" style="display:flex;flex-direction:column;gap:10px;font-size:13.5px">
+                <div id="suStep1" style="color:var(--c-ink)">1. 校验安装包文件头与 SHA256 完整性...</div>
+                <div id="suStep2" style="color:var(--c-muted)">2. 执行 SQLite 数据库在线热备...</div>
+                <div id="suStep3" style="color:var(--c-muted)">3. 覆盖更新并等待新版本服务重启（请勿关闭服务器）...</div>
+                <div id="suProgressDetail" style="margin-top:6px;padding:10px 12px;border-radius:8px;background:var(--c-rail,#f8fafc);font-size:12.5px;color:var(--c-ink-2)"></div>
+            </div>
+            <div class="sc-modal__divider"></div>
+            <footer class="sc-modal__footer" id="suProgressFooter" style="display:none">
+                <button type="button" class="sc-btn sc-btn--primary" id="suReloadBtn">刷新进入新版本</button>
+            </footer>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{{ url_for('static', filename='js/pages/system_update.js') }}"></script>
+{% endblock %}

@@ -1,0 +1,539 @@
+/* safety_archive.css — 安全工作单屏三段式工作台样式（Patch 225 对齐 ADR-022 原型） */
+.safety-page-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+.safety-head-side {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding-top: 4px;
+    flex-wrap: wrap;
+    flex-shrink: 0;
+}
+.safety-head-side .sc-btn {
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+
+/* 两栏栅格：左栏固定 220px（208–232px 区间），右栏 minmax(0,1fr)，栏间距 15px */
+#safetyLayout.sf-archive-layout {
+    display: grid;
+    grid-template-columns: 220px minmax(0, 1fr);
+    gap: 15px;
+    align-items: start;
+}
+@media (max-width: 991.98px) {
+    #safetyLayout.sf-archive-layout {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+/* 左栏：21 一级目录常驻卡片 */
+.sf-sider-card {
+    background: var(--c-surface);
+    border: 1px solid var(--c-line-2);
+    border-radius: var(--r-card, 12px);
+    overflow: hidden;
+}
+.sf-sider-card__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 11px 14px;
+    border-bottom: 1px solid var(--c-line-2);
+    font-size: 13px;
+}
+.sf-sider-card__title {
+    font-weight: 600;
+    color: var(--c-ink);
+}
+.sf-sider-card__cnt {
+    font-size: 12px;
+    color: var(--c-muted);
+    white-space: nowrap;
+}
+.sf-sider-card__body {
+    padding: 8px;
+    max-height: calc(100vh - 196px);
+    overflow-y: auto;
+}
+
+.sf-flat-tree {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+.sf-flat-tree .tree-li {
+    margin: 0;
+    padding: 0;
+}
+.sf-flat-tree .tree-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 10px;
+    border-radius: 8px;
+    font-size: 13px;
+    color: var(--c-ink-2);
+    cursor: pointer;
+    transition: background .14s ease, color .14s ease;
+    user-select: none;
+}
+.sf-flat-tree .tree-row:hover {
+    background: var(--c-hover, #f3f4f6);
+    color: var(--c-ink);
+}
+.sf-flat-tree .tree-row.active {
+    background: var(--c-ink-2, #171717);
+    color: #ffffff;
+    font-weight: 600;
+}
+.sf-flat-tree .tree-row .caret {
+    display: none;
+}
+.sf-flat-tree .tree-row .node-icon {
+    flex-shrink: 0;
+    font-size: 14px;
+    color: var(--c-muted);
+    display: inline-flex;
+    align-items: center;
+}
+.sf-flat-tree .tree-row.active .node-icon {
+    color: #ffffff;
+}
+.sf-flat-tree .tree-row .node-name {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.sf-flat-tree .tree-row .node-count {
+    flex-shrink: 0;
+    min-width: 22px;
+    height: 20px;
+    padding: 0 6px;
+    border-radius: 999px;
+    background: var(--c-side, #f3f4f6);
+    color: var(--c-muted);
+    font-size: 11px;
+    font-weight: 500;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+.sf-flat-tree .tree-row.active .node-count {
+    background: rgba(255, 255, 255, 0.22);
+    color: #ffffff;
+}
+
+/* 右栏三段纵向堆叠（gap 14px） */
+.sf-archive-main {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    min-width: 0;
+}
+
+/* 卡 1 · 目录内容 */
+.sf-card1-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 12px 16px;
+}
+.sf-card1-head__left {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+}
+.sf-crumb-list {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--c-ink);
+}
+.sf-crumb-list .breadcrumb-item + .breadcrumb-item::before {
+    content: "/";
+    color: var(--c-muted);
+    padding-right: 4px;
+}
+.sf-crumb-list .crumb-link {
+    color: var(--c-ink);
+    text-decoration: none;
+}
+.sf-crumb-list .crumb-link:hover {
+    text-decoration: underline;
+}
+.sf-crumb-list .breadcrumb-item.active {
+    color: var(--c-ink);
+}
+.sf-card1-meta {
+    font-size: 12px;
+    color: var(--c-muted);
+}
+.sf-card1-head__ops {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+}
+.sf-more-btn {
+    padding-left: 8px;
+    padding-right: 8px;
+}
+.sf-more-menu {
+    font-size: 13px;
+    min-width: 176px;
+}
+.sf-card1-body {
+    padding: 14px 16px;
+}
+.sf-quick-search-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+/* 卡 1 节点卡片网格：1440px 3列，1280px 自动折 2 列 */
+.sf-page-v225 .adr-node-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(255px, 1fr));
+    gap: 12px;
+}
+.sf-page-v225 .adr-node-card {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 14px;
+    background: var(--c-surface);
+    border: 1px solid var(--c-line-2);
+    border-radius: var(--r-card, 10px);
+    transition: border-color .15s ease, box-shadow .15s ease;
+}
+.sf-page-v225 .adr-node-card:hover {
+    border-color: var(--c-ink-3, #9ca3af);
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
+}
+.sf-page-v225 .adr-node-card__top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 8px;
+}
+.sf-page-v225 .adr-node-card__title {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--c-ink);
+    line-height: 1.4;
+    text-decoration: none;
+    word-break: break-word;
+}
+.sf-page-v225 .adr-node-card__title:hover {
+    text-decoration: underline;
+}
+.sf-page-v225 .adr-node-card__meta {
+    font-size: 12px;
+    color: var(--c-muted);
+    line-height: 1.5;
+}
+.sf-page-v225 .adr-node-card__ops {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-top: auto;
+    padding-top: 2px;
+}
+
+/* 卡 2 · V2 数据预览（默认收起） */
+.sf-inline-preview__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 12px 16px;
+}
+.sf-inline-preview__title-wrap {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    font-size: 14px;
+    color: var(--c-ink);
+}
+.sf-preview-sheets {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+}
+.sf-preview-sheet-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px 10px;
+    border: 1px solid var(--c-line-2);
+    border-radius: 999px;
+    background: var(--c-surface);
+    color: var(--c-ink-2);
+    font-size: 12px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background .15s, color .15s, border-color .15s;
+}
+.sf-preview-sheet-btn:hover {
+    border-color: var(--c-ink-2);
+    color: var(--c-ink);
+}
+.sf-preview-sheet-btn.is-active {
+    background: var(--c-ink-2, #171717);
+    border-color: var(--c-ink-2, #171717);
+    color: #ffffff;
+}
+.sf-preview-table-wrap {
+    overflow-x: auto;
+    max-height: 360px;
+}
+.sf-preview-table-wrap .sc-table th,
+.sf-preview-table-wrap .sc-table td {
+    white-space: nowrap;
+}
+.sf-r12-tag {
+    display: inline-block;
+    margin-left: 2px;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--c-ink-2);
+}
+.sf-inline-preview__foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 10px 16px;
+    border-top: 1px solid var(--c-line-2);
+    background: var(--c-surface);
+}
+.sf-inline-preview__foot-info {
+    font-size: 12px;
+    color: var(--c-muted);
+}
+.sf-inline-preview__foot-ops {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+}
+
+/* 卡 3 · 常用可回填 Word 表单（精简 2 列网格） */
+.sf-word-inline-pane {
+    margin-top: 0;
+}
+.sf-word-card__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 12px 16px;
+}
+.sf-word-card__title-wrap {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    font-size: 14px;
+    color: var(--c-ink);
+}
+.sf-word-scope-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 8px;
+    border-radius: 6px;
+    background: var(--c-side, #f3f4f6);
+    border: 1px solid var(--c-line-2);
+    font-size: 11.5px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    color: var(--c-muted);
+}
+.sf-word-card__body {
+    padding: 14px 16px;
+}
+.sf-word-grid-2col {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 12px;
+}
+@media (max-width: 767.98px) {
+    .sf-word-grid-2col {
+        grid-template-columns: 1fr !important;
+    }
+}
+.sf-word-item {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 14px;
+}
+.sf-word-item__fields {
+    font-size: 12.5px;
+    color: var(--c-muted);
+    line-height: 1.5;
+}
+.sf-word-item__foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-top: auto;
+}
+.sf-word-item__date {
+    font-size: 12px;
+    color: var(--c-muted);
+}
+.sf-word-item__ops {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+.sf-btn-danger-soft {
+    color: var(--c-danger, #dc2626) !important;
+    border-color: rgba(220, 38, 38, 0.25) !important;
+    background: rgba(220, 38, 38, 0.04) !important;
+}
+.sf-btn-danger-soft:hover {
+    background: rgba(220, 38, 38, 0.1) !important;
+    border-color: rgba(220, 38, 38, 0.45) !important;
+}
+
+/* 添加台账弹窗内部样式 */
+.sf-tbl-tabs {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 12px;
+}
+.sf-tbl-drop {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: 132px;
+    padding: 18px;
+    border: 1.5px dashed var(--c-line-3);
+    border-radius: var(--r-md, 8px);
+    background: var(--c-bg);
+    color: var(--c-ink-2);
+    text-align: center;
+    cursor: pointer;
+}
+.sf-tbl-drop:hover {
+    border-color: var(--c-ink);
+    background: var(--c-surface);
+}
+.sf-tbl-drop__input {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    cursor: pointer;
+    width: 100%;
+    height: 100%;
+}
+.sf-tbl-fields {
+    max-height: 190px;
+    overflow-y: auto;
+    border: 1px solid var(--c-line-2);
+    border-radius: var(--r-sm, 6px);
+}
+
+/* 226：卡 3 头部操作组（分类选择 + 上传模板） */
+.sf-word-card__actions {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+.sf-word-card__actions .sc-select {
+    min-width: 112px;
+    height: 30px;
+    padding: 0 24px 0 10px;
+    font-size: 12.5px;
+}
+.sf-page-v225 .adr-node-card__ops .js-card-delete {
+    margin-left: auto;
+}
+
+/* 226：多工作表选择清单 */
+.sf-multi-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 8px;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--c-ink);
+}
+.sf-multi-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    max-height: 220px;
+    overflow-y: auto;
+    padding: 8px;
+    border: 1px solid var(--c-line-2);
+    border-radius: var(--r-sm, 6px);
+    background: var(--c-bg);
+}
+.sf-multi-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 8px 10px;
+    border: 1px solid var(--c-line-2);
+    border-radius: 6px;
+    background: var(--c-surface);
+    cursor: pointer;
+    margin: 0;
+}
+.sf-multi-item:hover {
+    border-color: var(--c-ink-2);
+}
+.sf-multi-item__main {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+.sf-multi-item__name {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--c-ink);
+}
+.sf-multi-item__meta {
+    font-size: 12px;
+    color: var(--c-muted);
+    word-break: break-all;
+}

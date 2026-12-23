@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}{{ resident_name or '居民' }} · 个人全景档案{% endblock %}
+{% block page_title %}{{ resident_name or '居民' }} · 个人全景档案{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+    <div class="d-flex align-items-center gap-2">
+        <a class="sc-btn sc-btn--secondary sc-btn--sm" href="{{ url_for('resident.list') }}">← 居民管理</a>
+        <span class="text-muted small">全局搜索 / <strong class="text-dark" id="scStandaloneTitleName">{{ resident_name or '居民' }} · 个人全景档案</strong></span>
+    </div>
+    <div class="d-flex align-items-center gap-2">
+        <button type="button" class="sc-btn sc-btn--primary sc-btn--sm" onclick="window.print()">打印个人汇总单</button>
+    </div>
+</div>
+<div id="scProfile360Standalone" data-resident-id="{{ resident_id }}">
+    <div class="sc-p360-loading">正在加载个人全景档案…</div>
+</div>
+{% endblock %}

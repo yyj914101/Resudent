@@ -1,0 +1,1129 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="{{ active_theme or 'dark' }}">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" href="{{ url_for('static', filename='favicon.ico') }}" type="image/x-icon">
+<title>{{ config.title or '社区综合数据大屏' }}</title>
+<style>
+  :root {
+    --font-sans: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Segoe UI", Roboto, sans-serif;
+    --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "DIN Alternate", monospace;
+    --radius-lg: 14px;
+    --radius-md: 10px;
+    --radius-sm: 8px;
+  }
+
+  [data-theme="dark"] {
+    --bg-canvas: radial-gradient(1200px 640px at 18% -10%, rgba(28, 118, 224, 0.26), transparent 60%),
+                 radial-gradient(900px 540px at 88% 110%, rgba(14, 165, 233, 0.16), transparent 58%),
+                 linear-gradient(180deg, #061121 0%, #09182e 52%, #071325 100%);
+    --surface: rgba(13, 31, 58, 0.78);
+    --surface-sub: rgba(255, 255, 255, 0.045);
+    --border: rgba(56, 189, 248, 0.20);
+    --border-strong: rgba(56, 189, 248, 0.40);
+    --shadow: 0 10px 28px rgba(0, 0, 0, 0.36), inset 0 1px 0 rgba(125, 211, 252, 0.12);
+    --ink: #f1f5f9;
+    --ink-soft: #cbd5e1;
+    --muted: #8aa4c2;
+    --brand: #38bdf8;
+    --brand-2: #60a5fa;
+    --green: #34d399;
+    --amber: #fbbf24;
+    --purple: #a78bfa;
+    --rose: #fb7185;
+    --cyan: #22d3ee;
+    --track: rgba(148, 163, 184, 0.16);
+    --bar-grad: linear-gradient(90deg, #0284c7 0%, #38bdf8 100%);
+    --header-bg: linear-gradient(180deg, rgba(11, 28, 54, 0.94), rgba(11, 28, 54, 0.70));
+    --pill-bg: rgba(56, 189, 248, 0.12);
+    --zero-bg: rgba(148, 163, 184, 0.06);
+  }
+
+  [data-theme="light"] {
+    --bg-canvas: linear-gradient(180deg, #e7eef6 0%, #eef3f9 55%, #e4ecf5 100%);
+    --surface: #ffffff;
+    --surface-sub: #f1f5f9;
+    --border: #cbd5e1;
+    --border-strong: #94a3b8;
+    --shadow: 0 4px 16px rgba(15, 23, 42, 0.07);
+    --ink: #0f172a;
+    --ink-soft: #334155;
+    --muted: #52647a;
+    --brand: #0369a1;
+    --brand-2: #1d4ed8;
+    --green: #047857;
+    --amber: #b45309;
+    --purple: #6d28d9;
+    --rose: #be123c;
+    --cyan: #0e7490;
+    --track: #dce6f1;
+    --bar-grad: linear-gradient(90deg, #0369a1 0%, #0284c7 100%);
+    --header-bg: #ffffff;
+    --pill-bg: #e2e8f0;
+    --zero-bg: #f1f5f9;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    height: 100%;
+    font-family: var(--font-sans);
+    background: var(--bg-canvas);
+    color: var(--ink);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .screen-shell {
+    height: 100vh;
+    min-height: 680px;
+    max-width: 1920px;
+    margin: 0 auto;
+    padding: 12px 18px 10px;
+    display: grid;
+    grid-template-rows: auto auto 1fr auto;
+    gap: 12px;
+    overflow: hidden;
+  }
+
+  .topbar {
+    background: var(--header-bg);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    padding: 10px 18px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    box-shadow: var(--shadow);
+  }
+  .brand-wrap { display: flex; align-items: center; gap: 12px; min-width: 0; }
+  .brand-badge {
+    width: 44px;
+    height: 44px;
+    border-radius: 12px;
+    background: linear-gradient(135deg, #0284c7, #2563eb);
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    box-shadow: 0 4px 14px rgba(2, 132, 199, 0.4);
+  }
+  .brand-badge svg { width: 24px; height: 24px; color: #fff; }
+  .brand-kicker {
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    color: var(--brand);
+    font-weight: 600;
+  }
+  .brand-title {
+    font-size: clamp(20px, 1.8vw, 28px);
+    font-weight: 800;
+    letter-spacing: 0.03em;
+    line-height: 1.15;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .clock-box { text-align: right; line-height: 1.15; flex-shrink: 0; }
+  .clock-time {
+    font-family: var(--font-mono);
+    font-size: clamp(18px, 1.55vw, 24px);
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    font-variant-numeric: tabular-nums;
+  }
+  .clock-sub {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+    font-size: 12px;
+    color: var(--muted);
+    margin-top: 2px;
+  }
+  .live-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--green);
+    display: inline-block;
+    box-shadow: 0 0 8px var(--green);
+  }
+  .live-dot.is-warn { background: var(--amber); box-shadow: 0 0 8px var(--amber); }
+
+  .kpi-strip {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .kpi-strip.has-death { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+  .kpi {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-top: 3px solid var(--kpi-accent, var(--brand));
+    border-radius: var(--radius-md);
+    padding: 10px 14px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    box-shadow: var(--shadow);
+    min-width: 0;
+  }
+  .kpi[hidden] { display: none; }
+  .kpi__label {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--muted);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+  }
+  .kpi__val {
+    font-family: var(--font-mono);
+    font-size: clamp(24px, 2.2vw, 34px);
+    font-weight: 800;
+    line-height: 1.15;
+    margin: 4px 0;
+    color: var(--kpi-accent, var(--brand));
+    font-variant-numeric: tabular-nums;
+  }
+  .kpi__foot {
+    font-size: 11px;
+    color: var(--muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .gender-bar {
+    height: 5px;
+    border-radius: 99px;
+    overflow: hidden;
+    display: flex;
+    background: var(--track);
+    margin-bottom: 4px;
+  }
+  .gender-bar__m { background: #38bdf8; }
+  .gender-bar__f { background: #f472b6; }
+
+  .main-grid {
+    display: grid;
+    grid-template-columns: 1.15fr 1.18fr 0.92fr;
+    gap: 12px;
+    min-height: 0;
+  }
+  .col-stack { display: grid; gap: 12px; min-height: 0; }
+  .col-left { grid-template-rows: 1.15fr 0.85fr; }
+  .col-mid { grid-template-rows: auto 1fr auto; }
+
+  .panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    padding: 12px 16px;
+    box-shadow: var(--shadow);
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    overflow: hidden;
+  }
+  .panel__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 10px;
+    flex-shrink: 0;
+  }
+  .panel__title {
+    font-size: 15px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .panel__title::before {
+    content: "";
+    width: 4px;
+    height: 15px;
+    border-radius: 3px;
+    background: var(--brand);
+    display: inline-block;
+  }
+  .panel__meta { font-size: 12px; color: var(--muted); font-weight: 600; }
+
+  .group-list {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 8px;
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+  }
+  .group-row { display: flex; flex-direction: column; gap: 4px; }
+  .group-row__top {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 13px;
+  }
+  .group-name { font-weight: 700; color: var(--ink); }
+  .group-sub { font-size: 11px; color: var(--muted); margin-left: 6px; font-weight: 500; }
+  .group-num {
+    font-family: var(--font-mono);
+    font-weight: 800;
+    font-size: 15px;
+    color: var(--brand);
+    font-variant-numeric: tabular-nums;
+  }
+  .bar-track { height: 10px; border-radius: 99px; background: var(--track); overflow: hidden; }
+  .bar-fill { height: 100%; border-radius: 99px; background: var(--bar-grad); transition: width 0.5s ease; }
+
+  .age-bars {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 8px;
+    align-items: end;
+    flex: 1;
+    padding-top: 8px;
+    min-height: 0;
+  }
+  .age-col {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    height: 100%;
+    justify-content: flex-end;
+    gap: 4px;
+  }
+  .age-val { font-family: var(--font-mono); font-size: 12px; font-weight: 700; color: var(--ink); }
+  .age-bar-wrap {
+    width: 100%;
+    max-width: 38px;
+    flex: 1;
+    display: flex;
+    align-items: flex-end;
+    background: var(--track);
+    border-radius: 8px 8px 4px 4px;
+    overflow: hidden;
+    min-height: 44px;
+  }
+  .age-bar {
+    width: 100%;
+    border-radius: 6px 6px 0 0;
+    background: linear-gradient(180deg, var(--brand) 0%, var(--brand-2) 100%);
+  }
+  .age-bar.is-elder { background: linear-gradient(180deg, #fbbf24 0%, #d97706 100%); }
+  .age-lbl { font-size: 11px; color: var(--muted); font-weight: 600; text-align: center; }
+
+  .ring-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .ring-card {
+    background: var(--surface-sub);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    padding: 10px 12px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .ring-svg { width: 64px; height: 64px; flex-shrink: 0; }
+  .ring-info { min-width: 0; }
+  .ring-title { font-size: 12.5px; font-weight: 700; color: var(--ink); white-space: nowrap; }
+  .ring-num {
+    font-family: var(--font-mono);
+    font-size: 21px;
+    font-weight: 800;
+    line-height: 1.2;
+    margin: 2px 0;
+  }
+  .ring-desc { font-size: 11px; color: var(--muted); }
+
+  .mi-list {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 8px;
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+  }
+  .mi-row {
+    display: grid;
+    grid-template-columns: 56px 1fr 54px;
+    align-items: center;
+    gap: 10px;
+    font-size: 13px;
+  }
+  .mi-row__name {
+    font-weight: 700;
+    color: var(--ink);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .mi-row__pct {
+    font-family: var(--font-mono);
+    font-weight: 800;
+    text-align: right;
+    font-size: 13px;
+  }
+
+  .care-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .care-pill {
+    background: var(--surface-sub);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 8px 10px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+  }
+  .care-pill.is-primary {
+    border-color: var(--border-strong);
+    background: var(--pill-bg);
+    grid-column: span 3;
+  }
+  .care-pill__k { font-size: 12px; color: var(--ink-soft); font-weight: 600; }
+  .care-pill__v {
+    font-family: var(--font-mono);
+    font-size: 15px;
+    font-weight: 800;
+    color: var(--ink);
+  }
+  .care-zero-summary {
+    margin-top: 8px;
+    padding: 6px 10px;
+    border-radius: var(--radius-sm);
+    background: var(--zero-bg);
+    border: 1px dashed var(--border);
+    font-size: 11px;
+    color: var(--muted);
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .care-zero-summary[hidden] { display: none; }
+
+  .todo-badge {
+    font-family: var(--font-mono);
+    font-size: 13px;
+    font-weight: 800;
+    color: #fff;
+    background: linear-gradient(135deg, #f59e0b, #ea580c);
+    padding: 2px 10px;
+    border-radius: 99px;
+  }
+  .todo-chips {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    margin-bottom: 10px;
+    flex-shrink: 0;
+  }
+  .todo-chip {
+    border: 1px solid var(--border);
+    background: var(--surface-sub);
+    color: var(--ink-soft);
+    font-size: 11px;
+    font-weight: 600;
+    padding: 3px 9px;
+    border-radius: 99px;
+  }
+  .todo-viewport {
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+    position: relative;
+    outline: none;
+  }
+  .todo-viewport:focus-visible { box-shadow: inset 0 0 0 2px var(--brand); border-radius: var(--radius-sm); }
+  .todo-track {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .todo-item {
+    background: var(--surface-sub);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--brand);
+    border-radius: var(--radius-sm);
+    padding: 9px 11px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .todo-item.is-overdue { border-left-color: var(--rose); }
+  .todo-item.is-today { border-left-color: var(--amber); }
+  .todo-item__grp { font-size: 13px; font-weight: 700; color: var(--ink); }
+  .todo-tag {
+    font-size: 11px;
+    font-weight: 700;
+    padding: 2px 8px;
+    border-radius: 99px;
+    background: var(--pill-bg);
+    color: var(--brand);
+    flex-shrink: 0;
+  }
+  .empty-hint {
+    font-size: 12px;
+    color: var(--muted);
+    text-align: center;
+    padding: 20px 8px;
+  }
+
+  .footer-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    font-size: 12px;
+    color: var(--muted);
+    padding: 0 4px;
+    flex-wrap: wrap;
+  }
+  .screen-fullscreen-button {
+    position: fixed;
+    right: 18px;
+    bottom: 12px;
+    z-index: 1000;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 36px;
+    padding: 0 12px;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-sm);
+    background: var(--surface);
+    color: var(--brand);
+    font: 600 12px var(--font-sans);
+    box-shadow: var(--shadow);
+    cursor: pointer;
+  }
+  .screen-fullscreen-button[hidden] { display: none; }
+  html.is-screen-fullscreen, html.is-screen-fullscreen * { cursor: none !important; }
+
+  @media (max-width: 1120px) {
+    .screen-shell { height: auto; overflow: visible; padding: 12px; }
+    .kpi-strip, .kpi-strip.has-death { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .main-grid { grid-template-columns: 1fr; }
+    .col-left, .col-mid { grid-template-rows: auto; }
+    .todo-viewport { height: 280px; flex: none; }
+  }
+</style>
+</head>
+<body>
+<button type="button" class="screen-fullscreen-button" id="screenFullscreenButton" title="进入全屏" aria-label="进入全屏" hidden>
+  <span aria-hidden="true">⛶</span><span>进入全屏</span>
+</button>
+
+<div class="screen-shell">
+  <header class="topbar">
+    <div class="brand-wrap">
+      <div class="brand-badge" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="12" width="4" height="9" rx="1"/>
+          <rect x="10" y="7" width="4" height="14" rx="1"/>
+          <rect x="17" y="3" width="4" height="18" rx="1"/>
+        </svg>
+      </div>
+      <div>
+        <div class="brand-kicker" id="villageKicker">{{ (config.village_name ~ ' · ') if config.village_name else '' }}社区智慧治理 · 社区人口、民生与基层治理实时汇总</div>
+        <h1 class="brand-title" id="screenTitle">{{ config.title or '社区综合数据大屏' }}</h1>
+      </div>
+    </div>
+    <div class="clock-box">
+      <div class="clock-time" id="clockTime">--</div>
+      <div class="clock-sub">
+        <span class="live-dot" id="liveDot"></span>
+        <span id="connStatus">数据连接正常</span>
+      </div>
+    </div>
+  </header>
+
+  <section class="kpi-strip{{ ' has-death' if config.show_death_count else '' }}" id="kpiStrip" aria-label="核心统计指标">
+    <article class="kpi" style="--kpi-accent: var(--brand);">
+      <div class="kpi__label"><span>常住人口</span><span>总在册</span></div>
+      <div class="kpi__val" id="population">--</div>
+      <div>
+        <div class="gender-bar">
+          <span class="gender-bar__m" id="maleBar" style="width:50%"></span>
+          <span class="gender-bar__f" id="femaleBar" style="width:50%"></span>
+        </div>
+        <div class="kpi__foot" id="genderSub">男 -- / 女 --</div>
+      </div>
+    </article>
+    <article class="kpi" style="--kpi-accent: var(--brand-2);">
+      <div class="kpi__label"><span>家庭户数</span><span>有效户</span></div>
+      <div class="kpi__val" id="households">--</div>
+      <div class="kpi__foot" id="householdSub">在册有效家庭户</div>
+    </article>
+    <article class="kpi" style="--kpi-accent: var(--purple);">
+      <div class="kpi__label"><span>党员人数</span><span>中共党员</span></div>
+      <div class="kpi__val" id="party">--</div>
+      <div class="kpi__foot" id="partySub">占常住人口 --%</div>
+    </article>
+    <article class="kpi" style="--kpi-accent: var(--green);">
+      <div class="kpi__label"><span>低保对象</span><span>重点服务</span></div>
+      <div class="kpi__val" id="dibao">--</div>
+      <div class="kpi__foot">重点服务对象</div>
+    </article>
+    <article class="kpi" style="--kpi-accent: var(--cyan);">
+      <div class="kpi__label"><span>残疾人员</span><span>重点服务</span></div>
+      <div class="kpi__val" id="disabled">--</div>
+      <div class="kpi__foot" id="disabledSub">重点服务对象</div>
+    </article>
+    <article class="kpi" style="--kpi-accent: var(--amber);">
+      <div class="kpi__label"><span>高龄老人</span><span>≥80岁</span></div>
+      <div class="kpi__val" id="elderly">--</div>
+      <div class="kpi__foot" id="elderlySub">80 岁及以上</div>
+    </article>
+    <article class="kpi" id="kpiDeathCard" style="--kpi-accent: var(--rose);"{{ '' if config.show_death_count else ' hidden' }}>
+      <div class="kpi__label"><span>本月死亡人数</span><span>实库去重</span></div>
+      <div class="kpi__val" id="deaths">--</div>
+      <div class="kpi__foot">按实际死亡日期去重</div>
+    </article>
+  </section>
+
+  <main class="main-grid" aria-label="实时数据驾驶舱">
+    <div class="col-stack col-left">
+      <section class="panel">
+        <div class="panel__head">
+          <h2 class="panel__title">各分组人口分布</h2>
+          <span class="panel__meta" id="groupSummary">合计 -- 人</span>
+        </div>
+        <div class="group-list" id="groupList">
+          <div class="empty-hint">正在读取分组统计…</div>
+        </div>
+      </section>
+      <section class="panel">
+        <div class="panel__head">
+          <h2 class="panel__title">人口年龄段结构</h2>
+          <span class="panel__meta">按实有人口年龄分档</span>
+        </div>
+        <div class="age-bars" id="ageBars">
+          <div class="empty-hint">正在读取年龄结构…</div>
+        </div>
+      </section>
+    </div>
+
+    <div class="col-stack col-mid">
+      <section class="panel">
+        <div class="panel__head">
+          <h2 class="panel__title">民生与治理核心进度</h2>
+          <span class="panel__meta" id="medicalYearMeta">实时汇总</span>
+        </div>
+        <div class="ring-grid">
+          <div class="ring-card">
+            <svg class="ring-svg" viewBox="0 0 80 80" aria-label="居民医保缴费率">
+              <circle cx="40" cy="40" r="32" fill="none" stroke="var(--track)" stroke-width="8"/>
+              <circle id="ringMedicalArc" cx="40" cy="40" r="32" fill="none" stroke="var(--brand)" stroke-width="8"
+                      stroke-linecap="round" stroke-dasharray="201.06" stroke-dashoffset="201.06"
+                      transform="rotate(-90 40 40)"/>
+              <text id="ringMedicalTxt" x="40" y="44" text-anchor="middle" fill="var(--ink)" font-size="13" font-weight="800">0%</text>
+            </svg>
+            <div class="ring-info">
+              <div class="ring-title">居民医保缴费率</div>
+              <div class="ring-num" id="medicalRate" style="color: var(--brand);">0.0%</div>
+              <div class="ring-desc" id="medicalDesc">参保征缴实时统计</div>
+            </div>
+          </div>
+          <div class="ring-card">
+            <svg class="ring-svg" viewBox="0 0 80 80" aria-label="矛盾纠纷办结率">
+              <circle cx="40" cy="40" r="32" fill="none" stroke="var(--track)" stroke-width="8"/>
+              <circle id="ringClosureArc" cx="40" cy="40" r="32" fill="none" stroke="var(--green)" stroke-width="8"
+                      stroke-linecap="round" stroke-dasharray="201.06" stroke-dashoffset="201.06"
+                      transform="rotate(-90 40 40)"/>
+              <text id="ringClosureTxt" x="40" y="44" text-anchor="middle" fill="var(--ink)" font-size="13" font-weight="800">0%</text>
+            </svg>
+            <div class="ring-info">
+              <div class="ring-title">矛盾纠纷办结率</div>
+              <div class="ring-num" id="closureRate" style="color: var(--green);">0.0%</div>
+              <div class="ring-desc">调解台账实时办结</div>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="panel">
+        <div class="panel__head">
+          <h2 class="panel__title">各分组医保缴费进度</h2>
+          <span class="panel__meta">按缴费率由高到低</span>
+        </div>
+        <div class="mi-list" id="miList">
+          <div class="empty-hint">暂无分组医保记录</div>
+        </div>
+      </section>
+      <section class="panel">
+        <div class="panel__head">
+          <h2 class="panel__title">重点帮扶与惠民台账</h2>
+          <span class="panel__meta">去重汇总 · 自动折叠全 0 项</span>
+        </div>
+        <div class="care-grid" id="careGrid"></div>
+        <div class="care-zero-summary" id="careZeroSummary" hidden>
+          <span id="careZeroText"></span>
+          <span id="minorityText" style="white-space:nowrap;flex-shrink:0;"></span>
+        </div>
+      </section>
+    </div>
+
+    <section class="panel">
+      <div class="panel__head">
+        <h2 class="panel__title">待办提醒播报</h2>
+        <span class="todo-badge" id="todoBadge">0 项</span>
+      </div>
+      <div class="todo-chips" id="todoChips"></div>
+      <div class="todo-viewport" id="todoViewport" tabindex="0" aria-label="待办提醒，悬停或聚焦时暂停滚动">
+        <div class="todo-track" id="todoTrack">
+          <div class="empty-hint">暂无待办提醒</div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer-bar">
+    <span id="refreshPolicy">{{ config.work_start }}–{{ config.work_end }} 工作时段每 {{ config.refresh_seconds }} 秒自动刷新 · 仅展示汇总计数，不显示个人敏感信息</span>
+    <span>数据更新时间：<strong id="updatedAt">--</strong></span>
+  </footer>
+</div>
+
+<script>
+(function () {
+  var TOKEN = {{ token|tojson }};
+  var API_ROOT = {{ request.script_root|tojson }};
+  var URL_THEME = (new URLSearchParams(window.location.search).get('theme') || '').toLowerCase();
+  var cfg = {
+    refresh_seconds: {{ config.refresh_seconds|int }},
+    work_start: {{ config.work_start|tojson }},
+    work_end: {{ config.work_end|tojson }},
+    show_death_count: {{ 'true' if config.show_death_count else 'false' }},
+    theme: {{ (active_theme or 'dark')|tojson }}
+  };
+  var todoTimer = null;
+  var todoOffset = 0;
+  var todoCountVisible = 0;
+  var todoPaused = false;
+  var fullscreenButton = document.getElementById('screenFullscreenButton');
+  var fullscreenAttempted = false;
+
+  function fullscreenElement() {
+    return document.fullscreenElement || document.webkitFullscreenElement || document.msFullscreenElement || null;
+  }
+  function fullscreenRequester() {
+    var root = document.documentElement;
+    return root.requestFullscreen || root.webkitRequestFullscreen || root.msRequestFullscreen || null;
+  }
+  function showFullscreenButton(show) {
+    if (fullscreenButton) fullscreenButton.hidden = !show;
+  }
+  function syncFullscreenState() {
+    var active = !!fullscreenElement();
+    document.documentElement.classList.toggle('is-screen-fullscreen', active);
+    showFullscreenButton(!active && (fullscreenAttempted || !fullscreenRequester()));
+  }
+  function requestScreenFullscreen() {
+    var requester = fullscreenRequester();
+    fullscreenAttempted = true;
+    if (!requester) { syncFullscreenState(); return; }
+    try {
+      var result = requester.call(document.documentElement);
+      if (result && typeof result.then === 'function') {
+        result.then(syncFullscreenState).catch(function () { showFullscreenButton(true); });
+      } else {
+        setTimeout(function () {
+          if (!fullscreenElement()) showFullscreenButton(true);
+          syncFullscreenState();
+        }, 500);
+      }
+    } catch (error) {
+      showFullscreenButton(true);
+    }
+  }
+  function enableFullscreenEntry() {
+    if (!fullscreenRequester()) showFullscreenButton(true);
+    function firstPageClick() {
+      document.removeEventListener('click', firstPageClick);
+      requestScreenFullscreen();
+    }
+    document.addEventListener('click', firstPageClick);
+    if (fullscreenButton) {
+      fullscreenButton.addEventListener('click', function (event) {
+        event.stopPropagation();
+        requestScreenFullscreen();
+      });
+    }
+    document.addEventListener('fullscreenchange', syncFullscreenState);
+    document.addEventListener('webkitfullscreenchange', syncFullscreenState);
+    document.addEventListener('MSFullscreenChange', syncFullscreenState);
+    document.addEventListener('fullscreenerror', function () { showFullscreenButton(true); });
+    document.addEventListener('webkitfullscreenerror', function () { showFullscreenButton(true); });
+  }
+
+  function esc(value) {
+    return String(value == null ? '' : value)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+  function num(value) {
+    var number = Number(value);
+    return isNaN(number) ? 0 : number;
+  }
+  function fmtInt(value) {
+    return Math.round(num(value)).toLocaleString('zh-CN');
+  }
+  function fmtMoney(value) {
+    return num(value).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
+
+  function updateClock() {
+    var current = new Date();
+    var pad = function (value) { return String(value).padStart(2, '0'); };
+    document.getElementById('clockTime').textContent =
+      current.getFullYear() + '-' + pad(current.getMonth() + 1) + '-' + pad(current.getDate()) + ' ' +
+      pad(current.getHours()) + ':' + pad(current.getMinutes()) + ':' + pad(current.getSeconds());
+  }
+
+  function inWorkWindow() {
+    if (!cfg.work_start || !cfg.work_end || cfg.work_start === cfg.work_end) return true;
+    var now = new Date();
+    var current = now.getHours() * 60 + now.getMinutes();
+    var parseHM = function (value) {
+      var parts = String(value).split(':');
+      return (parseInt(parts[0], 10) || 0) * 60 + (parseInt(parts[1], 10) || 0);
+    };
+    var start = parseHM(cfg.work_start);
+    var end = parseHM(cfg.work_end);
+    return start <= end ? (current >= start && current < end) : (current >= start || current < end);
+  }
+
+  function groupPopulation(group) {
+    return group && group.population != null ? num(group.population) : num(group && group.total);
+  }
+
+  function renderGroups(groups, totalPopulation) {
+    var element = document.getElementById('groupList');
+    var list = (groups || []).slice().sort(function (left, right) {
+      return groupPopulation(right) - groupPopulation(left);
+    });
+    document.getElementById('groupSummary').textContent =
+      '合计 ' + fmtInt(totalPopulation) + ' 人 · ' + list.length + ' 个片区';
+    if (!list.length) {
+      element.innerHTML = '<div class="empty-hint">暂无分组人口数据</div>';
+      return;
+    }
+    var topList = list.slice(0, 6);
+    var maxValue = Math.max.apply(null, topList.map(groupPopulation)) || 1;
+    element.innerHTML = topList.map(function (group) {
+      var total = groupPopulation(group);
+      var pct = Math.max(3, Math.round((total / maxValue) * 100));
+      var sub = fmtInt(group.households) + '户 · 男' + fmtInt(group.male) + ' / 女' + fmtInt(group.female);
+      return (
+        '<div class="group-row">' +
+          '<div class="group-row__top">' +
+            '<div><span class="group-name">' + esc(group.name || '未分组') + '</span>' +
+            '<span class="group-sub">' + sub + '</span></div>' +
+            '<span class="group-num">' + fmtInt(total) + ' 人</span>' +
+          '</div>' +
+          '<div class="bar-track"><div class="bar-fill" style="width:' + pct + '%"></div></div>' +
+        '</div>'
+      );
+    }).join('');
+  }
+
+  function renderAges(labels, distribution) {
+    var element = document.getElementById('ageBars');
+    var ageLabels = Array.isArray(labels) ? labels : [];
+    var values = Array.isArray(distribution) ? distribution : [];
+    if (!ageLabels.length || !values.length) {
+      element.innerHTML = '<div class="empty-hint">暂无年龄结构数据</div>';
+      return;
+    }
+    var maxValue = Math.max.apply(null, values.map(num)) || 1;
+    element.style.gridTemplateColumns = 'repeat(' + ageLabels.length + ', minmax(0, 1fr))';
+    element.innerHTML = ageLabels.map(function (label, index) {
+      var value = num(values[index]);
+      var height = value > 0 ? Math.max(12, Math.round((value / maxValue) * 100)) : 4;
+      var isElder = String(label).indexOf('80') >= 0;
+      return (
+        '<div class="age-col">' +
+          '<span class="age-val">' + fmtInt(value) + '</span>' +
+          '<div class="age-bar-wrap"><div class="age-bar' + (isElder ? ' is-elder' : '') +
+            '" style="height:' + height + '%"></div></div>' +
+          '<span class="age-lbl">' + esc(label) + '</span>' +
+        '</div>'
+      );
+    }).join('');
+  }
+
+  function setRing(arcId, textId, rate) {
+    var pct = Math.max(0, Math.min(100, num(rate)));
+    var circumference = 201.06;
+    var offset = circumference * (1 - pct / 100);
+    var arc = document.getElementById(arcId);
+    var text = document.getElementById(textId);
+    if (arc) arc.setAttribute('stroke-dashoffset', offset.toFixed(2));
+    if (text) text.textContent = pct.toFixed(1) + '%';
+  }
+
+  function renderMedicalGroups(items) {
+    var element = document.getElementById('miList');
+    var list = (items || []).slice().sort(function (left, right) {
+      return num(right.rate) - num(left.rate);
+    }).slice(0, 6);
+    if (!list.length) {
+      element.innerHTML = '<div class="empty-hint">暂无分组医保缴费统计</div>';
+      return;
+    }
+    element.innerHTML = list.map(function (item) {
+      var rate = num(item.rate);
+      var color = rate >= 70 ? 'var(--green)' : (rate >= 45 ? 'var(--brand)' : 'var(--amber)');
+      return (
+        '<div class="mi-row">' +
+          '<span class="mi-row__name">' + esc(item.name || '未分组') + '</span>' +
+          '<div class="bar-track"><div class="bar-fill" style="width:' +
+            Math.min(100, Math.max(0, rate)) + '%;background:' + color + '"></div></div>' +
+          '<span class="mi-row__pct" style="color:' + color + '">' + rate.toFixed(1) + '%</span>' +
+        '</div>'
+      );
+    }).join('');
+  }
+
+  function normalizePropertyList(raw) {
+    if (Array.isArray(raw)) return raw;
+    return Object.keys(raw || {}).map(function (name) {
+      var item = raw[name] || {};
+      return {
+        name: name,
+        households: item.households != null ? item.households : item.count,
+        people: item.people != null ? item.people : item.people_count,
+        rate: item.rate,
+        pct: item.pct
+      };
+    });
+  }
+
+  function renderCareLedger(data) {
+    var properties = normalizePropertyList(data.household_prop_stats);
+    var findProperty = function (keyword) {
+      for (var index = 0; index < properties.length; index++) {
+        if (String(properties[index].name || '').indexOf(keyword) >= 0) return properties[index];
+      }
+      return { households: 0, people: 0, rate: 0 };
+    };
+    var dibao = findProperty('低保');
+    var tuopin = findProperty('脱贫');
+    var jiance = findProperty('监测');
+    var tekun = Math.max(num(data.special_support_count), num(findProperty('特困').households));
+    var welfare = num(data.welfare_count);
+    var subsidy = num(data.total_subsidy);
+    var items = [
+      { key: '脱贫户', value: num(tuopin.households), text: fmtInt(tuopin.households) + ' 户' },
+      { key: '监测户', value: num(jiance.households), text: fmtInt(jiance.households) + ' 户' },
+      { key: '特困供养', value: tekun, text: fmtInt(tekun) + ' 户' },
+      { key: '公益岗位', value: welfare, text: fmtInt(welfare) + ' 人' },
+      { key: '年度地力补贴', value: subsidy, text: fmtMoney(subsidy) + ' 元' }
+    ];
+    var nonZero = items.filter(function (item) { return item.value > 0; });
+    var zeros = items.filter(function (item) { return item.value <= 0; });
+    var html =
+      '<div class="care-pill is-primary">' +
+        '<span class="care-pill__k">低保家庭（户属性登记）</span>' +
+        '<span class="care-pill__v" style="color: var(--brand);">' +
+          fmtInt(dibao.households) + ' 户 · ' + fmtInt(dibao.people) + ' 人' +
+          (num(dibao.rate) ? '（' + num(dibao.rate).toFixed(1) + '%）' : '') +
+        '</span>' +
+      '</div>';
+    nonZero.forEach(function (item) {
+      html += '<div class="care-pill"><span class="care-pill__k">' + esc(item.key) +
+        '</span><span class="care-pill__v">' + esc(item.text) + '</span></div>';
+    });
+    document.getElementById('careGrid').innerHTML = html;
+
+    var minorityCount = 0;
+    (data.nation_stats || []).forEach(function (nation) {
+      if (String(nation.name || '') && String(nation.name) !== '汉族') minorityCount += num(nation.count);
+    });
+    var summary = document.getElementById('careZeroSummary');
+    summary.hidden = !(zeros.length || minorityCount > 0);
+    document.getElementById('careZeroText').textContent = zeros.length
+      ? ('其余 ' + zeros.length + ' 项当前为 0：' + zeros.map(function (item) { return item.key; }).join(' / '))
+      : '全部重点帮扶台账均已展示';
+    document.getElementById('minorityText').textContent = minorityCount > 0
+      ? ('少数民族 ' + fmtInt(minorityCount) + ' 人')
+      : '';
+  }
+
+  function renderTodos(data) {
+    document.getElementById('todoBadge').textContent = fmtInt(data.todo_count) + ' 项';
+    var summary = data.todo_summary || [];
+    document.getElementById('todoChips').innerHTML = summary.slice(0, 4).map(function (item) {
+      return '<span class="todo-chip">' + esc(item.category) + ' ' + fmtInt(item.count) + '</span>';
+    }).join('');
+
+    var list = data.screen_todos || [];
+    var track = document.getElementById('todoTrack');
+    todoCountVisible = list.length;
+    todoOffset = 0;
+    track.style.transition = 'none';
+    track.style.transform = 'translateY(0)';
+    if (!list.length) {
+      track.innerHTML = '<div class="empty-hint">当前暂无待办提醒</div>';
+      return;
+    }
+    var display = list.length > 6 ? list.concat(list) : list;
+    track.innerHTML = display.map(function (item) {
+      var pluginClass = item.reminder_status === 'overdue'
+        ? ' is-overdue'
+        : (item.reminder_status === 'today' ? ' is-today' : '');
+      return (
+        '<div class="todo-item' + pluginClass + '">' +
+          '<span class="todo-item__grp">' + esc(item.scope || '社区统筹') + '</span>' +
+          '<span class="todo-tag">' + esc(item.category || '待办事项') + '</span>' +
+        '</div>'
+      );
+    }).join('');
+    requestAnimationFrame(function () {
+      track.style.transition = 'transform 0.55s cubic-bezier(0.22, 1, 0.36, 1)';
+    });
+  }
+
+  function stepTodoScroll() {
+    if (todoPaused || todoCountVisible <= 6) return;
+    var track = document.getElementById('todoTrack');
+    var first = track.querySelector('.todo-item');
+    if (!first) return;
+    var rowHeight = first.offsetHeight + 8;
+    todoOffset += 1;
+    if (todoOffset >= todoCountVisible) {
+      todoOffset = 0;
+      track.style.transition = 'none';
+      track.style.transform = 'translateY(0)';
+      void track.offsetHeight;
+      track.style.transition = 'transform 0.55s cubic-bezier(0.22, 1, 0.36, 1)';
+    } else {
+      track.style.transform = 'translateY(-' + (todoOffset * rowHeight) + 'px)';
+    }
+  }
+
+  function applyData(payload) {
+    var data = payload.data || {};
+    var serverConfig = payload.config || {};
+    if (serverConfig.refresh_seconds) cfg.refresh_seconds = num(serverConfig.refresh_seconds) || 60;
+    if (serverConfig.work_start) cfg.work_start = serverConfig.work_start;
+    if (serverConfig.work_end) cfg.work_end = serverConfig.work_end;
+    cfg.show_death_count = !!serverConfig.show_death_count;
+
+    var effectiveTheme = (URL_THEME === 'dark' || URL_THEME === 'light')
+      ? URL_THEME
+      : (serverConfig.theme === 'light' ? 'light' : 'dark');
+    document.documentElement.setAttribute('data-theme', effectiveTheme);
+    if (serverConfig.title) document.getElementById('screenTitle').textContent = serverConfig.title;
+    document.getElementById('villageKicker').textContent =
+      (serverConfig.village_name ? serverConfig.village_name + ' · ' : '') +
+      '社区智慧治理 · 社区人口、民生与基层治理实时汇总';
+    document.getElementById('refreshPolicy').textContent =
+      cfg.work_start + '–' + cfg.work_end + ' 工作时段每 ' + cfg.refresh_seconds +
+      ' 秒自动刷新 · 仅展示汇总计数，不显示个人敏感信息';
+
+    var showDeath = cfg.show_death_count &&
+      data.current_month_death_count !== null &&
+      data.current_month_death_count !== undefined;
+    document.getElementById('kpiDeathCard').hidden = !showDeath;
+    document.getElementById('kpiStrip').classList.toggle('has-death', showDeath);
+    if (showDeath) document.getElementById('deaths').textContent = fmtInt(data.current_month_death_count);
+
+    var population = num(data.total_population);
+    var households = num(data.total_households);
+    var male = num(data.male_count);
+    var female = num(data.female_count);
+    var genderTotal = male + female || 1;
+    var malePct = male / genderTotal * 100;
+    var femalePct = 100 - malePct;
+    document.getElementById('population').textContent = fmtInt(population);
+    document.getElementById('maleBar').style.width = malePct.toFixed(1) + '%';
+    document.getElementById('femaleBar').style.width = femalePct.toFixed(1) + '%';
+    document.getElementById('genderSub').textContent =
+      '男 ' + fmtInt(male) + ' (' + malePct.toFixed(1) + '%) / 女 ' + fmtInt(female);
+    document.getElementById('households').textContent = fmtInt(households);
+    document.getElementById('householdSub').textContent = households > 0
+      ? '户均 ' + (population / households).toFixed(2) + ' 人 · 在册有效户'
+      : '在册有效家庭户';
+
+    var party = num(data.party_count);
+    document.getElementById('party').textContent = fmtInt(party);
+    document.getElementById('partySub').textContent =
+      population > 0 ? '占常住人口 ' + (party / population * 100).toFixed(1) + '%' : '中共党员';
+    document.getElementById('dibao').textContent = fmtInt(data.dibao_count);
+    var disabled = num(data.disabled_count);
+    document.getElementById('disabled').textContent = fmtInt(disabled);
+    document.getElementById('disabledSub').textContent =
+      population > 0 ? '占常住人口 ' + (disabled / population * 100).toFixed(1) + '%' : '重点服务对象';
+    var elderly = num(data.elderly_count);
+    document.getElementById('elderly').textContent = fmtInt(elderly);
+    document.getElementById('elderlySub').textContent =
+      population > 0 ? '占常住人口 ' + (elderly / population * 100).toFixed(1) + '%' : '80 岁及以上';
+
+    renderGroups(data.group_stats, population);
+    renderAges(data.age_labels, data.age_distribution);
+    var medicalRate = num(data.medical_paid_rate);
+    var closureRate = num(data.closure_rate);
+    setRing('ringMedicalArc', 'ringMedicalTxt', medicalRate);
+    setRing('ringClosureArc', 'ringClosureTxt', closureRate);
+    document.getElementById('medicalRate').textContent = medicalRate.toFixed(1) + '%';
+    document.getElementById('closureRate').textContent = closureRate.toFixed(1) + '%';
+    if (data.medical_year) {
+      document.getElementById('medicalYearMeta').textContent = data.medical_year + ' 年度 · 实时汇总';
+      document.getElementById('medicalDesc').textContent =
+        '已缴 ' + fmtInt(data.medical_paid) + ' / ' + fmtInt(data.medical_total) + ' 人';
+    }
+    renderMedicalGroups(data.medical_group_stats);
+    renderCareLedger(data);
+    renderTodos(data);
+
+    document.getElementById('updatedAt').textContent = (payload.updated_at || '').replace('T', ' ') || '--';
+    document.getElementById('liveDot').classList.remove('is-warn');
+    document.getElementById('connStatus').textContent = '数据连接正常';
+  }
+
+  function fetchOverview(force) {
+    if (!force && !inWorkWindow()) {
+      document.getElementById('connStatus').textContent = '非工作时段（暂停自动刷新）';
+      return;
+    }
+    fetch(API_ROOT + '/screen/api/overview?token=' + encodeURIComponent(TOKEN), { cache: 'no-store' })
+      .then(function (response) {
+        if (response.status === 403) { window.location.reload(); return null; }
+        return response.json();
+      })
+      .then(function (response) {
+        if (response && response.success) applyData(response);
+      })
+      .catch(function () {
+        document.getElementById('liveDot').classList.add('is-warn');
+        document.getElementById('connStatus').textContent = '网络重试中…';
+      });
+  }
+
+  var todoViewport = document.getElementById('todoViewport');
+  todoViewport.addEventListener('mouseenter', function () { todoPaused = true; });
+  todoViewport.addEventListener('mouseleave', function () { todoPaused = false; });
+  todoViewport.addEventListener('focus', function () { todoPaused = true; });
+  todoViewport.addEventListener('blur', function () { todoPaused = false; });
+  window.addEventListener('load', enableFullscreenEntry, { once: true });
+
+  updateClock();
+  setInterval(updateClock, 1000);
+  fetchOverview(true);
+  setInterval(function () {
+    if (document.hidden) return;
+    fetchOverview(false);
+  }, Math.max(30, cfg.refresh_seconds) * 1000);
+  todoTimer = setInterval(stepTodoScroll, 2800);
+})();
+</script>
+</body>
+</html>

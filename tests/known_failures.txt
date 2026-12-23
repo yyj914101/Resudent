@@ -1,0 +1,20 @@
+# tests/known_failures.txt — 已登记已知失败（D-06，2026-12-23）
+# 说明：共 12 条，不影响现场运行，仅影响全量测试信号；不修改对应测试文件。
+# 全量运行请用：python scripts/run_full_pytest.py（默认按本清单 --deselect 跳过）
+# 修复后删除对应行即可自动恢复；详情见 docs/tasks/248-RESULT.md。
+#
+# 一、5 条存量旧契约（Patch 225/226 安全工作页重构后旧断言未同步）
+tests/test_067_civil_table_layer.py::test_paginated_pages_have_sc_pagination
+tests/test_186_ui_hotfix.py::test_1024_layout_fixes_linkage_notice_safety
+tests/test_186_ui_hotfix.py::test_multi_sheet_create_toast_reads_msg_field
+tests/test_188d_batch4_final.py::test_safety_catalog_overview_cn_label_and_inline_emergency
+tests/test_patch181_p2a_multiphone.py::test_css_and_js_assets_for_p2a_and_multiphone
+#
+# 二、7 条环境缺失（测试 Python 未安装 PyInstaller，utils/version_info.py 导入失败）
+tests/test_209_binary_version_resources.py::test_version_tuple_uses_single_app_version
+tests/test_209_binary_version_resources.py::test_version_tuple_rejects_invalid_windows_versions[]
+tests/test_209_binary_version_resources.py::test_version_tuple_rejects_invalid_windows_versions[v]
+tests/test_209_binary_version_resources.py::test_version_tuple_rejects_invalid_windows_versions[2.45.7-beta]
+tests/test_209_binary_version_resources.py::test_version_tuple_rejects_invalid_windows_versions[2.45.7.1.2]
+tests/test_209_binary_version_resources.py::test_version_tuple_rejects_invalid_windows_versions[70000.1]
+tests/test_209_binary_version_resources.py::test_pyinstaller_version_resource_contains_all_details

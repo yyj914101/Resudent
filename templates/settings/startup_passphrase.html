@@ -1,0 +1,116 @@
+{% extends "base.html" %}
+{% block title %}本机启动口令{% endblock %}
+{% block page_title %}本机启动口令{% endblock %}
+{% block content %}
+{% from 'components/_macros/settings_shell.html' import settings_head %}
+<div class="sc-settings-page" data-sc-settings="form">
+{{ settings_head('本机启动口令', '主机1 / 主机2 各自独立口令，共用同一份加密数据') }}
+
+<section class="sc-card">
+    <div class="sc-card__body">
+        {% if not is_local %}
+        <div class="sc-alert sc-alert--warning" role="alert">
+            仅能在服务端本机（127.0.0.1）配置独立启动口令，远程浏览器访问无法提交。
+        </div>
+        {% endif %}
+        <p class="text-muted small" style="margin-bottom:var(--sp-4)">
+            在<strong>办公楼主机1</strong>设置服务大厅的独立口令后，两台电脑可各自使用本机口令解锁同一份加密数据；
+            口令仅以加密形式安全保存，不留存任何明文。
+        </p>
+        <form id="slotForm">
+            <div class="sc-field" style="margin-bottom:var(--sp-4)">
+                <label class="sc-field__label" for="slotLabel">口令归属</label>
+                <input type="text" class="sc-input" id="slotLabel" name="label" maxlength="40"
+                       value="服务大厅备用机" placeholder="如：服务大厅备用机 / 民政专干" style="max-width:400px">
+            </div>
+            <div class="sc-field" style="margin-bottom:var(--sp-4)">
+                <label class="sc-field__label" for="slotPwd">独立启动口令</label>
+                <input type="password" class="sc-input" id="slotPwd" name="password"
+                       placeholder="至少 8 位，须同时包含字母和数字" style="max-width:400px" autocomplete="new-password">
+            </div>
+            <div class="sc-field" style="margin-bottom:var(--sp-4)">
+                <label class="sc-field__label" for="slotPwd2">确认口令</label>
+                <input type="password" class="sc-input" id="slotPwd2" style="max-width:400px" autocomplete="new-password">
+            </div>
+            <button type="submit" class="sc-btn sc-btn--primary" id="slotSubmit" {% if not is_local %}disabled{% endif %}>保存独立口令</button>
+        </form>
+        <div id="slotResult" class="small" style="margin-top:var(--sp-3)"></div>
+    </div>
+</section>
+
+<section class="sc-card" style="margin-top:var(--sp-4)">
+    <div class="sc-card__body">
+        <div class="sc-field__label" style="margin-bottom:var(--sp-2)">已配置的独立口令</div>
+        <ul id="slotList" class="small text-muted" style="margin:0;padding-left:1.2em">
+            <li>读取中…</li>
+        </ul>
+    </div>
+</section>
+</div>
+{% endblock %}
+{% block extra_js %}
+<script>
+(function () {
+    var result = document.getElementById('slotResult');
+    var list = document.getElementById('slotList');
+    var form = document.getElementById('slotForm');
+
+    function show(ok, msg) {
+        result.className = 'small ' + (ok ? 'text-success' : 'text-danger');
+        result.textContent = msg || '';
+    }
+
+    function loadSlots() {
+        fetch('/auth/key-status', {credentials: 'same-origin'})
+            .then(function (r) { return r.json(); })
+            .then(function (data) {
+                var labels = (data && data.envelope_labels) || [];
+                list.innerHTML = '';
+                if (!labels.length) {
+                    list.innerHTML = '<li>尚未配置独立口令（当前仅本机主口令可用）</li>';
+                    return;
+                }
+                labels.forEach(function (label) {
+                    var li = document.createElement('li');
+                    li.textContent = label;
+                    list.appendChild(li);
+                });
+            })
+            .catch(function () {
+                list.innerHTML = '<li>读取失败：请确认在本机打开本页</li>';
+            });
+    }
+
+    form.addEventListener('submit', function (ev) {
+        ev.preventDefault();
+        var pwd = document.getElementById('slotPwd').value;
+        var pwd2 = document.getElementById('slotPwd2').value;
+        var label = document.getElementById('slotLabel').value.trim() || '服务大厅备用机';
+        if (pwd !== pwd2) {
+            show(false, '两次输入的口令不一致');
+            return;
+        }
+        var btn = document.getElementById('slotSubmit');
+        btn.disabled = true;
+        fetch('/auth/passphrase-slot', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({password: pwd, label: label})
+        }).then(function (r) { return r.json(); })
+          .then(function (data) {
+              show(!!data.success, data.msg || (data.success ? '已保存' : '保存失败'));
+              if (data.success) {
+                  document.getElementById('slotPwd').value = '';
+                  document.getElementById('slotPwd2').value = '';
+                  loadSlots();
+              }
+          })
+          .catch(function (err) { show(false, '请求失败：' + err); })
+          .finally(function () { btn.disabled = false; });
+    });
+
+    loadSlots();
+})();
+</script>
+{% endblock %}
